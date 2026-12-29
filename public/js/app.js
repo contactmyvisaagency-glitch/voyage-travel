@@ -4,7 +4,7 @@ const STORAGE_KEY = 'wijhati_agency_settings_v2';
 
 const state = {
   mode: 'flights', // 'flights' | 'hotels'
-  tripType: 'oneway', // 'oneway' | 'roundtrip'
+  tripType: 'roundtrip', // 'oneway' | 'roundtrip'
   sort: 'cheapest', // 'cheapest' | 'fastest' | 'best'
   directOnly: false,
   airlineFilter: 'all',
