@@ -438,21 +438,52 @@ function calcNights(checkin, checkout) {
   return Math.max(1, Math.round((end - start) / (1000 * 60 * 60 * 24)));
 }
 
+const coordsCache = new TtlCache(24 * 60 * 60 * 1000); // 24 hours
+
+async function resolveCityCoords(city) {
+  const clean = String(city || '').trim();
+  const key = clean.toLowerCase();
+  if (!key) return null;
+
+  if (CITY_COORDS[key]) return CITY_COORDS[key];
+  const cached = coordsCache.get(key);
+  if (cached) return cached;
+
+  try {
+    const json = await duffelFetch(`/places/suggestions?query=${encodeURIComponent(clean)}`);
+    const raw = Array.isArray(json?.data) ? json.data : [];
+    const match =
+      raw.find((item) => item.type === 'city' && Number.isFinite(Number(item.latitude)) && Number.isFinite(Number(item.longitude))) ||
+      raw.find((item) => Number.isFinite(Number(item.latitude)) && Number.isFinite(Number(item.longitude)));
+    if (match) {
+      const coords = {
+        latitude: Number(match.latitude),
+        longitude: Number(match.longitude),
+      };
+      coordsCache.set(key, coords);
+      return coords;
+    }
+  } catch (err) {
+    console.warn('[Duffel Geocode Warning]', err.message);
+  }
+  return null;
+}
+
 export async function searchDuffelHotels({ city, checkin, checkout, adults = 2, children = 0, rooms = 1, currency = 'EUR' }) {
   const effectiveCheckout = checkout || addDaysIso(checkin, 3);
   const cleanAdults = sanitizeAdults(adults);
   const cleanChildren = sanitizeChildren(children);
   const cleanRooms = sanitizeRooms(rooms);
-  const cacheKey = `duffel-ht-v2:${city.toLowerCase()}:${checkin}:${effectiveCheckout}:${cleanAdults}:${cleanChildren}:${cleanRooms}:${currency}`;
+  const cacheKey = `duffel-ht-v3:${city.toLowerCase()}:${checkin}:${effectiveCheckout}:${cleanAdults}:${cleanChildren}:${cleanRooms}:${currency}`;
   const cached = hotelCache.get(cacheKey);
   if (cached) return { ...cached, cached: true };
 
-  const coords = CITY_COORDS[city.trim().toLowerCase()];
+  const coords = await resolveCityCoords(city);
   if (!coords) {
     if (process.env.SCRAPPA_API_KEY?.trim()) {
       return searchHotelsScrappa({ city, checkin, checkout: effectiveCheckout, adults: cleanAdults, currency });
     }
-    const err = new Error(`Coordinates not mapped for "${city}". Try Paris, Santorini, Dubai, Istanbul, Madrid, Marrakech, Casablanca, London, or Rome.`);
+    const err = new Error(`Could not locate "${city}". Please try a full city name (e.g. Paris, Tokyo, Marrakech, Nice, Malaga).`);
     err.status = 400;
     throw err;
   }
@@ -467,7 +498,7 @@ export async function searchDuffelHotels({ city, checkin, checkout, adults = 2, 
       body: {
         data: {
           location: {
-            radius: 15,
+            radius: 25,
             geographic_coordinates: coords,
           },
           check_in_date: checkin,
@@ -480,7 +511,7 @@ export async function searchDuffelHotels({ city, checkin, checkout, adults = 2, 
 
     const nights = calcNights(checkin, effectiveCheckout);
     const results = Array.isArray(json?.data?.results) ? json.data.results : [];
-    const hotels = results.slice(0, 24).map((item) => {
+    const hotels = results.slice(0, 50).map((item) => {
       const acc = item.accommodation || {};
       const total = Math.round(Number(item.cheapest_rate_total_amount || 0));
       const perNight = Math.round(total / nights);
