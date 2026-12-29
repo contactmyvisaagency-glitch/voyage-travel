@@ -143,6 +143,17 @@ function calcNights(checkin, checkout) {
 function normalizeHotelItem(hotel, idx, city, checkin, checkout, adults, currency) {
   const nights = calcNights(checkin, checkout);
 
+  const allInclusiveTotal = parseNumericPrice(
+    hotel.composite_price_breakdown?.all_inclusive_amount?.value ??
+    hotel.all_inclusive_price
+  );
+
+  const excludedFees = parseNumericPrice(
+    hotel.composite_price_breakdown?.excluded_amount?.value ??
+    hotel.priceBreakdown?.excludedPrice?.value ??
+    hotel.taxes_and_charges
+  );
+
   const explicitPerNight = parseNumericPrice(
     hotel.price_per_night ??
     hotel.composite_price_breakdown?.gross_amount_per_night?.value
@@ -159,12 +170,15 @@ function normalizeHotelItem(hotel, idx, city, checkin, checkout, adults, currenc
   let basePricePerNight = 0;
   let baseTotalPrice = 0;
 
-  if (explicitPerNight > 0) {
-    basePricePerNight = Math.round(explicitPerNight);
-    baseTotalPrice = explicitTotal > 0 ? Math.round(explicitTotal) : Math.round(explicitPerNight * nights);
+  if (allInclusiveTotal > 0) {
+    baseTotalPrice = Math.round(allInclusiveTotal);
+    basePricePerNight = Math.round(allInclusiveTotal / nights);
   } else if (explicitTotal > 0) {
-    baseTotalPrice = Math.round(explicitTotal);
-    basePricePerNight = Math.round(explicitTotal / nights);
+    baseTotalPrice = Math.round(explicitTotal + excludedFees);
+    basePricePerNight = Math.round(baseTotalPrice / nights);
+  } else if (explicitPerNight > 0) {
+    baseTotalPrice = Math.round(explicitPerNight * nights + excludedFees);
+    basePricePerNight = Math.round(baseTotalPrice / nights);
   }
 
   const rawRating = hotel.review_score ?? hotel.rating ?? hotel.score ?? 8.8;
