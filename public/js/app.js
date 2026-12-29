@@ -1,6 +1,6 @@
 import { AIRPORTS, BLOG_ARTICLES, DESTINATIONS, I18N, LEGAL_DOCS } from './data.js';
 
-const STORAGE_KEY = 'wijhati_agency_settings_v1';
+const STORAGE_KEY = 'wijhati_agency_settings_v2';
 
 const state = {
   mode: 'flights', // 'flights' | 'hotels'
@@ -11,7 +11,7 @@ const state = {
   settings: {
     whatsappNumber: '212600000000',
     currency: 'EUR',
-    markupPercent: 10,
+    markupPercent: 0,
   },
 };
 
@@ -388,15 +388,19 @@ function renderResults() {
   } else {
     el.resultsGrid.innerHTML = sorted
       .map((hotel) => {
-        const { formatted } = formatPrice(hotel.basePricePerNight, hotel.currency || currency);
+        const hotelCurrency = hotel.currency || currency;
+        const { formatted: perNightFormatted } = formatPrice(hotel.basePricePerNight, hotelCurrency);
+        const nights = hotel.nights || 1;
+        const totalBase = hotel.baseTotalPrice || hotel.basePricePerNight * nights;
+        const { formatted: totalFormatted } = formatPrice(totalBase, hotelCurrency);
         const waMsg = [
           `Hello Wijhati! I'd like to book this hotel:`,
           `• Hotel: ${hotel.name}`,
           `• Location: ${hotel.area}`,
-          `• Dates: ${hotel.checkin} to ${hotel.checkout}`,
+          `• Dates: ${hotel.checkin} to ${hotel.checkout} (${nights} nights)`,
           `• Guests: ${travelersText}`,
           `• Rating: ${hotel.rating}/10 (${hotel.reviews} reviews)`,
-          `• Displayed Rate: ${formatted} / night`,
+          `• Displayed Rate: ${perNightFormatted} / night (${totalFormatted} total)`,
         ].join('\n');
 
         return `
@@ -413,8 +417,8 @@ function renderResults() {
               </div>
               <div class="result-card-footer">
                 <div class="price-stack">
-                  <span class="price-value">${escapeHtml(formatted)}</span>
-                  <span class="price-caption">Per night · ${escapeHtml(hotel.checkin)} → ${escapeHtml(hotel.checkout)}</span>
+                  <span class="price-value">${escapeHtml(perNightFormatted)}</span>
+                  <span class="price-caption">Per night · ${escapeHtml(totalFormatted)} total (${nights} nights)</span>
                 </div>
                 <a href="${buildWhatsappUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">
                   Book via WhatsApp

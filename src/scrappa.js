@@ -121,14 +121,51 @@ function normalizeFlightItem(flight, idx, origin, destination, date, returnDate 
   };
 }
 
+function parseNumericPrice(raw) {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
+  const str = String(raw ?? '').trim();
+  if (!str) return 0;
+  // Handle "1.250,50" European format vs "1,250.50" US format
+  const cleaned = str.replace(/[^0-9.,]/g, '');
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(cleaned)) {
+    return Number(cleaned.replace(/\./g, '').replace(',', '.')) || 0;
+  }
+  return Number(cleaned.replace(/,/g, '')) || 0;
+}
+
+function calcNights(checkin, checkout) {
+  const start = new Date(`${checkin}T00:00:00Z`).getTime();
+  const end = new Date(`${checkout}T00:00:00Z`).getTime();
+  if (Number.isNaN(start) || Number.isNaN(end) || end <= start) return 1;
+  return Math.max(1, Math.round((end - start) / (1000 * 60 * 60 * 24)));
+}
+
 function normalizeHotelItem(hotel, idx, city, checkin, checkout, adults, currency) {
-  const rawPrice =
+  const nights = calcNights(checkin, checkout);
+
+  const explicitPerNight = parseNumericPrice(
     hotel.price_per_night ??
-    hotel.price ??
+    hotel.composite_price_breakdown?.gross_amount_per_night?.value
+  );
+
+  const explicitTotal = parseNumericPrice(
     hotel.min_total_price ??
-    hotel.composite_price_breakdown?.gross_amount_per_night?.value ??
-    0;
-  const numericPrice = Number(String(rawPrice).replace(/[^0-9.]/g, '')) || 0;
+    hotel.total_price ??
+    hotel.composite_price_breakdown?.gross_amount?.value ??
+    hotel.priceBreakdown?.grossPrice?.value ??
+    hotel.price
+  );
+
+  let basePricePerNight = 0;
+  let baseTotalPrice = 0;
+
+  if (explicitPerNight > 0) {
+    basePricePerNight = Math.round(explicitPerNight);
+    baseTotalPrice = explicitTotal > 0 ? Math.round(explicitTotal) : Math.round(explicitPerNight * nights);
+  } else if (explicitTotal > 0) {
+    baseTotalPrice = Math.round(explicitTotal);
+    basePricePerNight = Math.round(explicitTotal / nights);
+  }
 
   const rawRating = hotel.review_score ?? hotel.rating ?? hotel.score ?? 8.8;
   const rating = Number(rawRating) || 8.8;
@@ -141,6 +178,12 @@ function normalizeHotelItem(hotel, idx, city, checkin, checkout, adults, currenc
     hotel.image ||
     '/assets/images/blog-europe.jpg';
 
+  const detectedCurrency =
+    hotel.currency ||
+    hotel.composite_price_breakdown?.gross_amount?.currency ||
+    hotel.priceBreakdown?.grossPrice?.currency ||
+    currency;
+
   return {
     id: hotel.hotel_id || hotel.id || `scrappa-ht-${idx}`,
     name: hotel.hotel_name || hotel.name || `Luxury Stay ${city}`,
@@ -148,11 +191,13 @@ function normalizeHotelItem(hotel, idx, city, checkin, checkout, adults, currenc
     city,
     checkin,
     checkout,
+    nights,
     adults,
     rating: Math.min(10, Math.max(1, Number(rating.toFixed(1)))),
     reviews,
-    basePricePerNight: Math.round(numericPrice),
-    currency: sanitizeCurrency(hotel.currency || currency, currency),
+    basePricePerNight,
+    baseTotalPrice,
+    currency: sanitizeCurrency(detectedCurrency, currency),
     image,
   };
 }

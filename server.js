@@ -48,8 +48,8 @@ app.get('/api/config', (_req, res) => {
   const hasApiKey = Boolean(process.env.SCRAPPA_API_KEY?.trim());
   const whatsappNumber = (process.env.WHATSAPP_NUMBER || '212600000000').replace(/\D/g, '');
   const defaultCurrency = sanitizeCurrency(process.env.DEFAULT_CURRENCY, 'EUR');
-  const rawMarkup = Number(process.env.DEFAULT_MARKUP_PERCENT ?? 10);
-  const defaultMarkup = Number.isFinite(rawMarkup) && rawMarkup >= 0 && rawMarkup <= 100 ? rawMarkup : 10;
+  const rawMarkup = Number(process.env.DEFAULT_MARKUP_PERCENT ?? 0);
+  const defaultMarkup = Number.isFinite(rawMarkup) && rawMarkup >= 0 && rawMarkup <= 100 ? rawMarkup : 0;
 
   res.json({
     hasApiKey,
