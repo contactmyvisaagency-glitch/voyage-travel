@@ -1,0 +1,343 @@
+import { TtlCache } from './cache.js';
+import {
+  addDaysIso,
+  sanitizeAdults,
+  sanitizeCurrency,
+  sanitizeDate,
+  sanitizeIata,
+  searchHotels as searchHotelsScrappa,
+  getHotelRoomPrices as getHotelRoomsScrappa,
+} from './scrappa.js';
+
+const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const UPSTREAM_TIMEOUT_MS = 25 * 1000; // 25 seconds
+const DUFFEL_BASE = 'https://api.duffel.com';
+
+const flightCache = new TtlCache(CACHE_TTL_MS);
+const hotelCache = new TtlCache(CACHE_TTL_MS);
+const detailsCache = new TtlCache(CACHE_TTL_MS);
+
+const CITY_COORDS = {
+  paris: { latitude: 48.8566, longitude: 2.3522 },
+  santorini: { latitude: 36.3932, longitude: 25.4615 },
+  dubai: { latitude: 25.2048, longitude: 55.2708 },
+  istanbul: { latitude: 41.0082, longitude: 28.9784 },
+  madrid: { latitude: 40.4168, longitude: -3.7038 },
+  marrakech: { latitude: 31.6295, longitude: -7.9811 },
+  casablanca: { latitude: 33.5731, longitude: -7.5898 },
+  tangier: { latitude: 35.7595, longitude: -5.834 },
+  rabat: { latitude: 34.0209, longitude: -6.8416 },
+  agadir: { latitude: 30.4278, longitude: -9.5981 },
+  fes: { latitude: 34.0181, longitude: -5.0078 },
+  london: { latitude: 51.5074, longitude: -0.1278 },
+  barcelona: { latitude: 41.3874, longitude: 2.1686 },
+  rome: { latitude: 41.9028, longitude: 12.4964 },
+  amsterdam: { latitude: 52.3676, longitude: 4.9041 },
+  lisbon: { latitude: 38.7223, longitude: -9.1393 },
+  doha: { latitude: 25.2854, longitude: 51.531 },
+  cairo: { latitude: 30.0444, longitude: 31.2357 },
+  'new york': { latitude: 40.7128, longitude: -74.006 },
+  montreal: { latitude: 45.5017, longitude: -73.5673 },
+};
+
+function requireDuffelToken() {
+  const token = process.env.DUFFEL_API_TOKEN?.trim();
+  if (!token) {
+    const err = new Error('Duffel API is not configured yet. Please add DUFFEL_API_TOKEN to your Render environment variables.');
+    err.status = 503;
+    throw err;
+  }
+  return token;
+}
+
+async function duffelFetch(path, { method = 'GET', body = null } = {}) {
+  const token = requireDuffelToken();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+
+  try {
+    const res = await fetch(`${DUFFEL_BASE}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Duffel-Version': 'v2',
+        Accept: 'application/json',
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: controller.signal,
+    });
+
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const firstErr = json?.errors?.[0];
+      const msg = firstErr?.message || `Duffel API returned ${res.status}`;
+      const error = new Error(msg);
+      error.status = res.status;
+      throw error;
+    }
+    return json;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function parseIsoDurationMinutes(iso) {
+  if (!iso || typeof iso !== 'string') return 180;
+  const match = iso.match(/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?/);
+  if (!match) return 180;
+  const days = Number(match[1] || 0);
+  const hours = Number(match[2] || 0);
+  const mins = Number(match[3] || 0);
+  return days * 24 * 60 + hours * 60 + mins || 180;
+}
+
+function normalizeDuffelOffer(offer, origin, destination, date, returnDate) {
+  const slices = Array.isArray(offer.slices) ? offer.slices : [];
+  const outSlice = slices[0] || {};
+  const outSegments = Array.isArray(outSlice.segments) ? outSlice.segments : [];
+  const firstSeg = outSegments[0] || {};
+  const lastSeg = outSegments[outSegments.length - 1] || firstSeg;
+
+  const carrierCode = firstSeg.marketing_carrier?.iata_code || offer.owner?.iata_code || '';
+  const flightNum = firstSeg.marketing_carrier_flight_number || '';
+  const flightNumber = `${carrierCode} ${flightNum}`.trim() || offer.id;
+
+  const departureTime = firstSeg.departing_at ? firstSeg.departing_at.slice(11, 16) : '09:00';
+  const arrivalTime = lastSeg.arriving_at ? lastSeg.arriving_at.slice(11, 16) : '12:00';
+  const durationMinutes = parseIsoDurationMinutes(outSlice.duration);
+  const stops = Math.max(0, outSegments.length - 1);
+
+  return {
+    id: offer.id,
+    offerId: offer.id,
+    airline: offer.owner?.name || firstSeg.marketing_carrier?.name || 'Airline',
+    flightNumber,
+    origin: firstSeg.origin?.iata_code || origin,
+    destination: lastSeg.destination?.iata_code || destination,
+    departureDate: date,
+    returnDate: returnDate || null,
+    tripType: returnDate ? 'roundtrip' : 'oneway',
+    departureTime,
+    arrivalTime,
+    durationMinutes,
+    stops,
+    stopLabel: stops === 0 ? 'Direct' : `${stops} Stop${stops > 1 ? 's' : ''}`,
+    basePrice: Math.round(Number(offer.total_amount || 0)),
+    currency: sanitizeCurrency(offer.total_currency, 'EUR'),
+    liveMode: Boolean(offer.live_mode),
+  };
+}
+
+export async function searchDuffelFlights({ origin, destination, date, returnDate = null, adults = 1 }) {
+  const cleanOrigin = sanitizeIata(origin, 'CMN');
+  const cleanDest = sanitizeIata(destination, 'CDG');
+  const cleanDate = sanitizeDate(date);
+  const cleanReturn = returnDate ? sanitizeDate(returnDate) : null;
+  const cleanAdults = sanitizeAdults(adults);
+
+  const cacheKey = `duffel-fl:${cleanOrigin}:${cleanDest}:${cleanDate}:${cleanReturn || 'oneway'}:${cleanAdults}`;
+  const cached = flightCache.get(cacheKey);
+  if (cached) return { ...cached, cached: true };
+
+  const slices = [
+    { origin: cleanOrigin, destination: cleanDest, departure_date: cleanDate },
+  ];
+  if (cleanReturn) {
+    slices.push({ origin: cleanDest, destination: cleanOrigin, departure_date: cleanReturn });
+  }
+
+  const passengers = Array.from({ length: cleanAdults }, () => ({ type: 'adult' }));
+
+  const json = await duffelFetch('/air/offer_requests?return_offers=true', {
+    method: 'POST',
+    body: {
+      data: {
+        slices,
+        passengers,
+        cabin_class: 'economy',
+      },
+    },
+  });
+
+  const rawOffers = Array.isArray(json?.data?.offers) ? json.data.offers : [];
+  const flights = rawOffers
+    .slice(0, 30)
+    .map((offer) => normalizeDuffelOffer(offer, cleanOrigin, cleanDest, cleanDate, cleanReturn));
+
+  const payload = {
+    source: 'duffel',
+    cached: false,
+    query: { origin: cleanOrigin, destination: cleanDest, date: cleanDate, returnDate: cleanReturn, adults: cleanAdults },
+    flights,
+  };
+  flightCache.set(cacheKey, payload);
+  return payload;
+}
+
+export async function getDuffelOfferDetails({ offerId }) {
+  if (!offerId) {
+    const err = new Error('Missing offerId for flight details.');
+    err.status = 400;
+    throw err;
+  }
+  const cacheKey = `duffel-offer:${offerId}`;
+  const cached = detailsCache.get(cacheKey);
+  if (cached) return { ...cached, cached: true };
+
+  const json = await duffelFetch(`/air/offers/${encodeURIComponent(offerId)}`);
+  const offer = json?.data || {};
+  const slices = Array.isArray(offer.slices) ? offer.slices : [];
+  const firstSeg = slices[0]?.segments?.[0] || {};
+  const baggages = firstSeg.passengers?.[0]?.baggages || [];
+  const baggageSummary = baggages.length > 0
+    ? baggages.map((b) => `${b.quantity}x ${b.type === 'checked' ? 'Checked Bag' : 'Cabin Bag'}`).join(', ')
+    : 'Carry-on included (check checked bag with airline)';
+
+  const refundAllowed = offer.conditions?.refund_before_departure?.allowed;
+  const changeAllowed = offer.conditions?.change_before_departure?.allowed;
+  const policyParts = [
+    refundAllowed ? 'Refundable' : 'Non-refundable',
+    changeAllowed ? 'Changeable' : 'No changes',
+  ];
+
+  const options = [
+    {
+      id: offer.id,
+      provider: offer.owner?.name || 'Airline Direct',
+      cabin: firstSeg.passengers?.[0]?.cabin_class_marketing_name || 'Economy',
+      baggage: `${baggageSummary} · ${policyParts.join(' · ')}`,
+      price: Math.round(Number(offer.total_amount || 0)),
+      currency: sanitizeCurrency(offer.total_currency, 'EUR'),
+    },
+  ];
+
+  const payload = { source: 'duffel', cached: false, options };
+  detailsCache.set(cacheKey, payload);
+  return payload;
+}
+
+function calcNights(checkin, checkout) {
+  const start = new Date(`${checkin}T00:00:00Z`).getTime();
+  const end = new Date(`${checkout}T00:00:00Z`).getTime();
+  if (Number.isNaN(start) || Number.isNaN(end) || end <= start) return 1;
+  return Math.max(1, Math.round((end - start) / (1000 * 60 * 60 * 24)));
+}
+
+export async function searchDuffelHotels({ city, checkin, checkout, adults = 2, currency = 'EUR' }) {
+  const effectiveCheckout = checkout || addDaysIso(checkin, 3);
+  const cacheKey = `duffel-ht:${city.toLowerCase()}:${checkin}:${effectiveCheckout}:${adults}:${currency}`;
+  const cached = hotelCache.get(cacheKey);
+  if (cached) return { ...cached, cached: true };
+
+  const coords = CITY_COORDS[city.trim().toLowerCase()];
+  if (!coords) {
+    if (process.env.SCRAPPA_API_KEY?.trim()) {
+      return searchHotelsScrappa({ city, checkin, checkout: effectiveCheckout, adults, currency });
+    }
+    const err = new Error(`Coordinates not mapped for "${city}". Try Paris, Santorini, Dubai, Istanbul, Madrid, Marrakech, Casablanca, London, or Rome.`);
+    err.status = 400;
+    throw err;
+  }
+
+  try {
+    const guests = Array.from({ length: sanitizeAdults(adults) }, () => ({ type: 'adult' }));
+    const json = await duffelFetch('/stays/search', {
+      method: 'POST',
+      body: {
+        data: {
+          location: {
+            radius: 15,
+            geographic_coordinates: coords,
+          },
+          check_in_date: checkin,
+          check_out_date: effectiveCheckout,
+          guests,
+          rooms: 1,
+        },
+      },
+    });
+
+    const nights = calcNights(checkin, checkout: effectiveCheckout);
+    const results = Array.isArray(json?.data?.results) ? json.data.results : [];
+    const hotels = results.slice(0, 24).map((item) => {
+      const acc = item.accommodation || {};
+      const total = Math.round(Number(item.cheapest_rate_total_amount || 0));
+      const perNight = Math.round(total / nights);
+      const photo = acc.photos?.[0]?.url || '/assets/images/blog-europe.jpg';
+      const address = acc.location?.address?.line_one || acc.location?.address?.city_name || city;
+      return {
+        id: item.id,
+        searchResultId: item.id,
+        name: acc.name || `Hotel in ${city}`,
+        area: address,
+        city,
+        checkin,
+        checkout: effectiveCheckout,
+        nights,
+        adults,
+        rating: Number(acc.review_score || acc.rating || 8.5),
+        reviews: Number(acc.ratings_count || 100),
+        basePricePerNight: perNight,
+        baseTotalPrice: total,
+        currency: sanitizeCurrency(item.cheapest_rate_currency, currency),
+        image: photo,
+        hotelUrl: '',
+      };
+    });
+
+    const payload = {
+      source: 'duffel',
+      cached: false,
+      query: { city, checkin, checkout: effectiveCheckout, adults, currency },
+      hotels,
+    };
+    hotelCache.set(cacheKey, payload);
+    return payload;
+  } catch (err) {
+    // If Duffel Stays isn't enabled on the user's Duffel account, fall back to Scrappa if configured
+    if (process.env.SCRAPPA_API_KEY?.trim()) {
+      return searchHotelsScrappa({ city, checkin, checkout: effectiveCheckout, adults, currency });
+    }
+    throw err;
+  }
+}
+
+export async function getDuffelHotelRates({ searchResultId, hotelId, hotelUrl, checkin, checkout, adults = 2, currency = 'EUR' }) {
+  if (!searchResultId || !searchResultId.startsWith('srr_')) {
+    if (process.env.SCRAPPA_API_KEY?.trim() && hotelUrl) {
+      return getHotelRoomsScrappa({ hotelId, hotelUrl, checkin, checkout, adults, currency });
+    }
+    const err = new Error('Live room rates require a Duffel Stays search result.');
+    err.status = 400;
+    throw err;
+  }
+
+  const cacheKey = `duffel-rates:${searchResultId}`;
+  const cached = detailsCache.get(cacheKey);
+  if (cached) return { ...cached, cached: true };
+
+  const json = await duffelFetch(`/stays/search_results/${encodeURIComponent(searchResultId)}/actions/fetch_all_rates`, {
+    method: 'POST',
+  });
+
+  const roomsRaw = Array.isArray(json?.data?.accommodation?.rooms) ? json.data.accommodation.rooms : [];
+  const rooms = [];
+  for (const room of roomsRaw) {
+    const rates = Array.isArray(room.rates) ? room.rates : [];
+    for (const rate of rates) {
+      rooms.push({
+        id: rate.id,
+        name: room.name || 'Room',
+        mealPlan: rate.board_type ? rate.board_type.replace(/_/g, ' ') : 'Room Only',
+        cancellation: rate.cancellation_timeline?.[0]?.before ? 'Free cancellation available' : 'See policy',
+        price: Math.round(Number(rate.total_amount || 0)),
+        currency: sanitizeCurrency(rate.total_currency, currency),
+      });
+    }
+  }
+
+  const payload = { source: 'duffel', cached: false, rooms: rooms.slice(0, 15) };
+  detailsCache.set(cacheKey, payload);
+  return payload;
+}

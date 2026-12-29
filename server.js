@@ -4,16 +4,18 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   addDaysIso,
-  getFlightBookingDetails,
-  getHotelRoomPrices,
   sanitizeAdults,
   sanitizeCity,
   sanitizeCurrency,
   sanitizeDate,
   sanitizeIata,
-  searchFlights,
-  searchHotels,
 } from './src/scrappa.js';
+import {
+  getDuffelHotelRates,
+  getDuffelOfferDetails,
+  searchDuffelFlights,
+  searchDuffelHotels,
+} from './src/duffel.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -41,20 +43,21 @@ app.use(express.static(path.join(__dirname, 'public'), {
 app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
-    hasApiKey: Boolean(process.env.SCRAPPA_API_KEY?.trim()),
+    provider: 'duffel',
+    hasDuffelToken: Boolean(process.env.DUFFEL_API_TOKEN?.trim()),
     timestamp: new Date().toISOString(),
   });
 });
 
 app.get('/api/config', (_req, res) => {
-  const hasApiKey = Boolean(process.env.SCRAPPA_API_KEY?.trim());
+  const hasDuffelToken = Boolean(process.env.DUFFEL_API_TOKEN?.trim());
   const whatsappNumber = (process.env.WHATSAPP_NUMBER || '212600000000').replace(/\D/g, '');
   const defaultCurrency = sanitizeCurrency(process.env.DEFAULT_CURRENCY, 'EUR');
   const rawMarkup = Number(process.env.DEFAULT_MARKUP_PERCENT ?? 0);
   const defaultMarkup = Number.isFinite(rawMarkup) && rawMarkup >= 0 && rawMarkup <= 100 ? rawMarkup : 0;
 
   res.json({
-    hasApiKey,
+    hasDuffelToken,
     whatsappNumber,
     defaultCurrency,
     defaultMarkup,
@@ -62,11 +65,11 @@ app.get('/api/config', (_req, res) => {
 });
 
 app.get('/api/search/flights', async (req, res) => {
-  const origin = sanitizeIata(req.query.origin, 'TNG');
+  const origin = sanitizeIata(req.query.origin, 'CMN');
   const destination = sanitizeIata(req.query.destination, 'CDG');
   const date = sanitizeDate(req.query.date);
   const returnDate = req.query.returnDate ? sanitizeDate(req.query.returnDate) : null;
-  const currency = sanitizeCurrency(req.query.currency, process.env.DEFAULT_CURRENCY || 'EUR');
+  const adults = sanitizeAdults(req.query.adults || '1');
 
   if (!origin || !destination) {
     return res.status(400).json({
@@ -80,13 +83,13 @@ app.get('/api/search/flights', async (req, res) => {
   }
 
   try {
-    const data = await searchFlights({ origin, destination, date, returnDate, currency });
+    const data = await searchDuffelFlights({ origin, destination, date, returnDate, adults });
     return res.json(data);
   } catch (err) {
     if (err.name === 'AbortError') {
       return res.status(504).json({ error: 'Flight search timed out. Please try again.' });
     }
-    console.error('[Flights API Error]', err.message);
+    console.error('[Duffel Flights Error]', err.message);
     return res.status(err.status && err.status >= 400 && err.status < 600 ? err.status : 502).json({
       error: err.message || 'Unable to fetch live flight availability right now.',
     });
@@ -117,13 +120,13 @@ app.get('/api/search/hotels', async (req, res) => {
       : addDaysIso(checkin, 3);
 
   try {
-    const data = await searchHotels({ city, checkin, checkout, adults, currency });
+    const data = await searchDuffelHotels({ city, checkin, checkout, adults, currency });
     return res.json(data);
   } catch (err) {
     if (err.name === 'AbortError') {
       return res.status(504).json({ error: 'Hotel search timed out. Please try again.' });
     }
-    console.error('[Hotels API Error]', err.message);
+    console.error('[Duffel Hotels Error]', err.message);
     return res.status(err.status && err.status >= 400 && err.status < 600 ? err.status : 502).json({
       error: err.message || 'Unable to fetch live hotel availability right now.',
     });
@@ -131,6 +134,7 @@ app.get('/api/search/hotels', async (req, res) => {
 });
 
 app.get('/api/details/hotel', async (req, res) => {
+  const searchResultId = String(req.query.searchResultId || '').trim().slice(0, 120);
   const hotelId = String(req.query.hotelId || '').trim().slice(0, 80);
   const hotelUrl = String(req.query.hotelUrl || '').trim().slice(0, 400);
   const checkin = sanitizeDate(req.query.checkin);
@@ -138,19 +142,17 @@ app.get('/api/details/hotel', async (req, res) => {
   const adults = sanitizeAdults(req.query.adults);
   const currency = sanitizeCurrency(req.query.currency, process.env.DEFAULT_CURRENCY || 'EUR');
 
-  if (!hotelId && !hotelUrl) {
-    return res.status(400).json({ error: 'Missing hotelId or hotelUrl.' });
-  }
-  if (!checkin) {
-    return res.status(400).json({ error: 'Invalid check-in date.' });
+  if (!searchResultId && !hotelId && !hotelUrl) {
+    return res.status(400).json({ error: 'Missing hotel identifier.' });
   }
 
   try {
-    const data = await getHotelRoomPrices({
+    const data = await getDuffelHotelRates({
+      searchResultId,
       hotelId,
       hotelUrl: hotelUrl.startsWith('https://') ? hotelUrl : '',
       checkin,
-      checkout: checkout && checkout > checkin ? checkout : addDaysIso(checkin, 3),
+      checkout: checkin && checkout && checkout > checkin ? checkout : checkin ? addDaysIso(checkin, 3) : null,
       adults,
       currency,
     });
@@ -163,18 +165,14 @@ app.get('/api/details/hotel', async (req, res) => {
 });
 
 app.get('/api/details/flight', async (req, res) => {
-  const bookingToken = String(req.query.bookingToken || '').trim().slice(0, 600);
-  const origin = sanitizeIata(req.query.origin, 'CMN');
-  const destination = sanitizeIata(req.query.destination, 'CDG');
-  const date = sanitizeDate(req.query.date);
-  const currency = sanitizeCurrency(req.query.currency, process.env.DEFAULT_CURRENCY || 'EUR');
+  const offerId = String(req.query.offerId || '').trim().slice(0, 120);
 
-  if (!bookingToken && (!origin || !destination || !date)) {
-    return res.status(400).json({ error: 'Missing bookingToken or flight route parameters.' });
+  if (!offerId) {
+    return res.status(400).json({ error: 'Missing Duffel offerId.' });
   }
 
   try {
-    const data = await getFlightBookingDetails({ bookingToken, origin, destination, date, currency });
+    const data = await getDuffelOfferDetails({ offerId });
     return res.json(data);
   } catch (err) {
     return res.status(err.status && err.status >= 400 && err.status < 600 ? err.status : 502).json({
@@ -188,6 +186,6 @@ app.get('*', (_req, res) => {
 });
 
 app.listen(PORT, () => {
-  const mode = process.env.SCRAPPA_API_KEY?.trim() ? 'LIVE SCRAPPA API' : 'AWAITING SCRAPPA_API_KEY';
+  const mode = process.env.DUFFEL_API_TOKEN?.trim() ? 'LIVE DUFFEL API' : 'AWAITING DUFFEL_API_TOKEN';
   console.log(`Wijhati — Travel More running at http://localhost:${PORT} (${mode})`);
 });

@@ -451,11 +451,7 @@ async function openFlightDetailsModal(flight) {
   openModal(`${flight.airline} (${flight.flightNumber}) — Fare & Baggage`, '<p>Loading live fare options...</p>');
   try {
     const params = new URLSearchParams({
-      bookingToken: flight.bookingToken || '',
-      origin: flight.origin,
-      destination: flight.destination,
-      date: flight.departureDate,
-      currency: state.settings.currency,
+      offerId: flight.offerId || flight.id || '',
     });
     const res = await fetch(`/api/details/flight?${params.toString()}`);
     const data = await res.json();
@@ -490,9 +486,10 @@ async function openFlightDetailsModal(flight) {
 
 async function openHotelDetailsModal(hotel) {
   if (!hotel) return;
-  openModal(`${hotel.name} — Live Room Prices`, '<p>Loading live Booking.com room prices...</p>');
+  openModal(`${hotel.name} — Live Room Prices`, '<p>Loading live room prices...</p>');
   try {
     const params = new URLSearchParams({
+      searchResultId: hotel.searchResultId || '',
       hotelId: hotel.id || '',
       hotelUrl: hotel.hotelUrl || '',
       checkin: hotel.checkin,
@@ -553,7 +550,7 @@ async function executeSearch() {
         ? `Round-trip · ${checkin} → ${checkout} · ${el.inputTravelers.value}`
         : `One-way · ${checkin} · ${el.inputTravelers.value}`;
       const returnParam = isRoundTrip ? `&returnDate=${encodeURIComponent(checkout)}` : '';
-      url = `/api/search/flights?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest.iata)}&date=${encodeURIComponent(checkin)}${returnParam}&currency=${encodeURIComponent(currency)}`;
+      url = `/api/search/flights?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest.iata)}&date=${encodeURIComponent(checkin)}${returnParam}&adults=${encodeURIComponent(adults)}&currency=${encodeURIComponent(currency)}`;
     } else {
       el.resultsTitle.textContent = `Hotels in ${dest.city}`;
       el.resultsSubtitle.textContent = `${checkin} to ${checkout} · ${el.inputTravelers.value}`;
@@ -572,9 +569,10 @@ async function executeSearch() {
 
     state.results = state.mode === 'flights' ? data.flights || [] : data.hotels || [];
 
+    const providerName = data.source === 'duffel' ? 'Live Duffel' : 'Live Availability';
     el.resultsSourceBadge.textContent = data.cached
-      ? 'Live Scrappa · Cached'
-      : 'Live Scrappa';
+      ? `${providerName} · Cached`
+      : providerName;
     el.resultsSourceBadge.classList.add('live');
 
     renderResults();
