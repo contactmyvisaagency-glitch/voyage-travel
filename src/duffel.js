@@ -258,7 +258,7 @@ export async function searchDuffelHotels({ city, checkin, checkout, adults = 2, 
       },
     });
 
-    const nights = calcNights(checkin, checkout: effectiveCheckout);
+    const nights = calcNights(checkin, effectiveCheckout);
     const results = Array.isArray(json?.data?.results) ? json.data.results : [];
     const hotels = results.slice(0, 24).map((item) => {
       const acc = item.accommodation || {};
