@@ -1,0 +1,693 @@
+import { BLOG_ARTICLES, DESTINATIONS, I18N, LEGAL_DOCS } from './data.js';
+
+const STORAGE_KEY = 'voyage_agency_settings_v1';
+
+const state = {
+  mode: 'flights', // 'flights' | 'hotels'
+  sort: 'cheapest', // 'cheapest' | 'best'
+  results: [],
+  lastQuery: null,
+  lastSource: 'demo',
+  selectedDestination: null,
+  settings: {
+    whatsappNumber: '212600000000',
+    currency: 'EUR',
+    markupPercent: 10,
+    demoMode: true,
+    rtl: false,
+  },
+};
+
+const el = {
+  tabFlights: document.getElementById('tab-flights'),
+  tabHotels: document.getElementById('tab-hotels'),
+  searchForm: document.getElementById('travel-search-form'),
+  fieldOrigin: document.getElementById('field-origin'),
+  dividerOrigin: document.getElementById('divider-origin'),
+  inputOrigin: document.getElementById('input-origin'),
+  inputDestination: document.getElementById('input-destination'),
+  destSuggestions: document.getElementById('destination-suggestions'),
+  inputCheckin: document.getElementById('input-checkin'),
+  fieldCheckout: document.getElementById('field-checkout'),
+  dividerCheckout: document.getElementById('divider-checkout'),
+  inputCheckout: document.getElementById('input-checkout'),
+  inputTravelers: document.getElementById('input-travelers'),
+  searchSubmitLabel: document.getElementById('search-submit-label'),
+
+  resultsSection: document.getElementById('results-section'),
+  resultsTitle: document.getElementById('results-title'),
+  resultsSubtitle: document.getElementById('results-subtitle'),
+  resultsSourceBadge: document.getElementById('results-source-badge'),
+  resultsGrid: document.getElementById('results-grid'),
+  sortCheapest: document.getElementById('sort-cheapest'),
+  sortBest: document.getElementById('sort-best'),
+  closeResultsBtn: document.getElementById('close-results-btn'),
+
+  heroCtaBtn: document.getElementById('hero-cta-btn'),
+  headerSearchBtn: document.getElementById('header-search-btn'),
+  offerBookBtn: document.getElementById('offer-book-btn'),
+  viewAllDestBtn: document.getElementById('view-all-dest-btn'),
+  viewAllArticlesBtn: document.getElementById('view-all-articles-btn'),
+  footerWhatsappBtn: document.getElementById('footer-whatsapp-btn'),
+
+  menuDrawerBtn: document.getElementById('menu-drawer-btn'),
+  closeDrawerBtn: document.getElementById('close-drawer-btn'),
+  drawerBackdrop: document.getElementById('drawer-backdrop'),
+  settingsDrawer: document.getElementById('settings-drawer'),
+  settingWhatsapp: document.getElementById('setting-whatsapp'),
+  settingCurrency: document.getElementById('setting-currency'),
+  settingMarkup: document.getElementById('setting-markup'),
+  settingDemoMode: document.getElementById('setting-demo-mode'),
+  settingRtlMode: document.getElementById('setting-rtl-mode'),
+  saveSettingsBtn: document.getElementById('save-settings-btn'),
+
+  modalBackdrop: document.getElementById('modal-backdrop'),
+  modalTitle: document.getElementById('modal-title'),
+  modalBody: document.getElementById('modal-body'),
+  closeModalBtn: document.getElementById('close-modal-btn'),
+};
+
+function formatDateOffset(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatPrice(baseAmount, currency) {
+  const markup = Number(state.settings.markupPercent) || 0;
+  const finalAmount = Math.round(Number(baseAmount || 0) * (1 + markup / 100));
+  const symbols = { EUR: '€', USD: '$', MAD: 'MAD ' };
+  const symbol = symbols[currency] || `${currency} `;
+  return {
+    finalAmount,
+    formatted: currency === 'MAD' ? `${finalAmount} MAD` : `${symbol}${finalAmount}`,
+  };
+}
+
+function formatDuration(minutes) {
+  const m = Number(minutes) || 0;
+  const hrs = Math.floor(m / 60);
+  const rem = m % 60;
+  return `${hrs}h ${rem}m`;
+}
+
+function buildWhatsappUrl(message) {
+  const num = (state.settings.whatsappNumber || '212600000000').replace(/\D/g, '');
+  return `https://wa.me/${num}?text=${encodeURIComponent(message)}`;
+}
+
+function applyLanguage() {
+  const lang = state.settings.rtl ? 'ar' : 'en';
+  document.documentElement.lang = lang;
+  document.documentElement.dir = state.settings.rtl ? 'rtl' : 'ltr';
+
+  const dict = I18N[lang];
+  document.querySelectorAll('[data-i18n]').forEach((node) => {
+    const key = node.getAttribute('data-i18n');
+    if (dict[key]) {
+      if (key === 'heroTitle' || key === 'popDestTitle') {
+        node.innerHTML = dict[key];
+      } else {
+        node.textContent = dict[key];
+      }
+    }
+  });
+
+  // Update search submit label based on current mode
+  el.searchSubmitLabel.textContent =
+    state.mode === 'flights' ? dict.searchFlights : dict.searchHotels;
+}
+
+function syncFooterWhatsapp() {
+  const msg = state.settings.rtl
+    ? 'مرحباً فريق Voyage، أرغب في الاستفسار عن حجز رحلة.'
+    : 'Hello Voyage concierge, I would like assistance planning a trip.';
+  el.footerWhatsappBtn.href = buildWhatsappUrl(msg);
+}
+
+async function initSettings() {
+  try {
+    const res = await fetch('/api/config');
+    if (res.ok) {
+      const cfg = await res.json();
+      state.settings.whatsappNumber = cfg.whatsappNumber || state.settings.whatsappNumber;
+      state.settings.currency = cfg.defaultCurrency || state.settings.currency;
+      state.settings.markupPercent = cfg.defaultMarkup ?? state.settings.markupPercent;
+      state.settings.demoMode = Boolean(cfg.demoMode);
+    }
+  } catch {
+    // Keep defaults if offline
+  }
+
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      state.settings = { ...state.settings, ...parsed };
+    }
+  } catch {
+    // Ignore invalid storage
+  }
+
+  el.settingWhatsapp.value = state.settings.whatsappNumber;
+  el.settingCurrency.value = state.settings.currency;
+  el.settingMarkup.value = state.settings.markupPercent;
+  el.settingDemoMode.checked = state.settings.demoMode;
+  el.settingRtlMode.checked = state.settings.rtl;
+
+  applyLanguage();
+  syncFooterWhatsapp();
+}
+
+function setMode(mode) {
+  state.mode = mode;
+  const isFlights = mode === 'flights';
+
+  el.tabFlights.classList.toggle('active', isFlights);
+  el.tabFlights.setAttribute('aria-selected', String(isFlights));
+  el.tabHotels.classList.toggle('active', !isFlights);
+  el.tabHotels.setAttribute('aria-selected', String(!isFlights));
+
+  el.fieldOrigin.classList.toggle('hidden', !isFlights);
+  el.dividerOrigin.classList.toggle('hidden', !isFlights);
+  el.fieldCheckout.classList.toggle('hidden', isFlights);
+  el.dividerCheckout.classList.toggle('hidden', isFlights);
+
+  const dict = I18N[state.settings.rtl ? 'ar' : 'en'];
+  el.searchSubmitLabel.textContent = isFlights ? dict.searchFlights : dict.searchHotels;
+}
+
+function resolveDestinationQuery(rawInput) {
+  const value = rawInput.trim();
+  const match = DESTINATIONS.find(
+    (d) =>
+      d.city.toLowerCase() === value.toLowerCase() ||
+      d.iata.toLowerCase() === value.toLowerCase() ||
+      `${d.city} (${d.iata})`.toLowerCase() === value.toLowerCase()
+  );
+  if (match) return match;
+
+  if (/^[A-Za-z]{3}$/.test(value)) {
+    return { city: value.toUpperCase(), iata: value.toUpperCase(), country: '' };
+  }
+  return { city: value || 'Paris', iata: 'CDG', country: '' };
+}
+
+function renderAutocomplete(filterText = '') {
+  const q = filterText.trim().toLowerCase();
+  const matches = DESTINATIONS.filter(
+    (d) =>
+      !q ||
+      d.city.toLowerCase().includes(q) ||
+      d.country.toLowerCase().includes(q) ||
+      d.iata.toLowerCase().includes(q)
+  );
+
+  if (matches.length === 0) {
+    el.destSuggestions.classList.add('hidden');
+    el.inputDestination.setAttribute('aria-expanded', 'false');
+    return;
+  }
+
+  el.destSuggestions.innerHTML = matches
+    .map(
+      (d) => `
+      <button type="button" class="autocomplete-item" role="option" data-city="${escapeHtml(d.city)}" data-iata="${escapeHtml(d.iata)}">
+        <div>
+          <div class="ac-city">${escapeHtml(d.city)}</div>
+          <div class="ac-country">${escapeHtml(d.country)}</div>
+        </div>
+        <span class="ac-code">${escapeHtml(d.iata)}</span>
+      </button>
+    `
+    )
+    .join('');
+
+  el.destSuggestions.classList.remove('hidden');
+  el.inputDestination.setAttribute('aria-expanded', 'true');
+}
+
+function renderSkeletons() {
+  el.resultsSection.classList.remove('hidden');
+  el.resultsGrid.innerHTML = Array.from({ length: 3 })
+    .map(() => '<div class="skeleton-card" aria-hidden="true"></div>')
+    .join('');
+}
+
+function renderErrorState(message) {
+  el.resultsGrid.innerHTML = `
+    <div class="state-box">
+      <h3>Unable to Load Results</h3>
+      <p>${escapeHtml(message)}</p>
+      <button type="button" class="btn-pill btn-pill-dark" id="retry-demo-btn">Try Demo Results</button>
+    </div>
+  `;
+  document.getElementById('retry-demo-btn')?.addEventListener('click', () => {
+    state.settings.demoMode = true;
+    el.settingDemoMode.checked = true;
+    executeSearch();
+  });
+}
+
+function renderEmptyState() {
+  el.resultsGrid.innerHTML = `
+    <div class="state-box">
+      <h3>No Matching Availability</h3>
+      <p>We couldn't find results for those exact dates. Try adjusting your destination or dates, or message our concierge directly.</p>
+      <a href="${buildWhatsappUrl('Hello Voyage, I need help finding flights or hotels for custom dates.')}" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">Message Concierge on WhatsApp</a>
+    </div>
+  `;
+}
+
+function getSortedResults() {
+  const items = [...state.results];
+  if (state.mode === 'flights') {
+    if (state.sort === 'cheapest') {
+      return items.sort((a, b) => a.basePrice - b.basePrice);
+    }
+    return items.sort((a, b) => {
+      if (a.stops !== b.stops) return a.stops - b.stops;
+      return a.durationMinutes - b.durationMinutes;
+    });
+  } else {
+    if (state.sort === 'cheapest') {
+      return items.sort((a, b) => a.basePricePerNight - b.basePricePerNight);
+    }
+    return items.sort((a, b) => b.rating - a.rating);
+  }
+}
+
+function renderResults() {
+  const sorted = getSortedResults();
+  if (sorted.length === 0) {
+    renderEmptyState();
+    return;
+  }
+
+  const travelersText = el.inputTravelers.value;
+  const currency = state.settings.currency;
+
+  if (state.mode === 'flights') {
+    el.resultsGrid.innerHTML = sorted
+      .map((flight) => {
+        const { formatted } = formatPrice(flight.basePrice, flight.currency || currency);
+        const waMsg = [
+          `Hello Voyage! I'd like to book this flight:`,
+          `• Route: ${flight.origin} → ${flight.destination}`,
+          `• Date: ${flight.departureDate}`,
+          `• Airline: ${flight.airline} (${flight.flightNumber})`,
+          `• Time: ${flight.departureTime} - ${flight.arrivalTime} (${flight.stopLabel})`,
+          `• Travelers: ${travelersText}`,
+          `• Displayed Price: ${formatted}`,
+        ].join('\n');
+
+        return `
+          <article class="result-card">
+            <div class="flight-card-top">
+              <div class="airline-info">
+                <span class="airline-name">${escapeHtml(flight.airline)}</span>
+                <span class="flight-number">${escapeHtml(flight.flightNumber)}</span>
+              </div>
+              <span class="stops-badge ${flight.stops === 0 ? 'direct' : ''}">${escapeHtml(flight.stopLabel)}</span>
+            </div>
+
+            <div class="flight-route-row">
+              <div class="flight-time-col">
+                <span class="flight-time">${escapeHtml(flight.departureTime)}</span>
+                <span class="flight-iata">${escapeHtml(flight.origin)}</span>
+              </div>
+              <div class="flight-duration-col">
+                <span class="flight-duration-text">${formatDuration(flight.durationMinutes)}</span>
+                <div class="flight-line" aria-hidden="true"></div>
+              </div>
+              <div class="flight-time-col" style="text-align: end;">
+                <span class="flight-time">${escapeHtml(flight.arrivalTime)}</span>
+                <span class="flight-iata">${escapeHtml(flight.destination)}</span>
+              </div>
+            </div>
+
+            <div class="result-card-footer">
+              <div class="price-stack">
+                <span class="price-value">${escapeHtml(formatted)}</span>
+                <span class="price-caption">Per traveler · taxes incl.</span>
+              </div>
+              <a href="${buildWhatsappUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">
+                Book via WhatsApp
+              </a>
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+  } else {
+    el.resultsGrid.innerHTML = sorted
+      .map((hotel) => {
+        const { formatted } = formatPrice(hotel.basePricePerNight, hotel.currency || currency);
+        const waMsg = [
+          `Hello Voyage! I'd like to book this hotel:`,
+          `• Hotel: ${hotel.name}`,
+          `• Location: ${hotel.area}`,
+          `• Dates: ${hotel.checkin} to ${hotel.checkout}`,
+          `• Guests: ${travelersText}`,
+          `• Rating: ${hotel.rating}/10 (${hotel.reviews} reviews)`,
+          `• Displayed Rate: ${formatted} / night`,
+        ].join('\n');
+
+        return `
+          <article class="result-card hotel-card">
+            <div class="hotel-photo-wrap">
+              <img src="${escapeHtml(hotel.image)}" alt="${escapeHtml(hotel.name)}" class="hotel-photo" loading="lazy" />
+              <span class="hotel-rating-badge">${escapeHtml(hotel.rating)} / 10</span>
+            </div>
+            <div class="hotel-card-body">
+              <div>
+                <h3 class="hotel-name">${escapeHtml(hotel.name)}</h3>
+                <p class="hotel-area">${escapeHtml(hotel.area)}</p>
+                <p class="hotel-reviews">${escapeHtml(hotel.reviews)} verified guest reviews</p>
+              </div>
+              <div class="result-card-footer">
+                <div class="price-stack">
+                  <span class="price-value">${escapeHtml(formatted)}</span>
+                  <span class="price-caption">Per night · ${escapeHtml(hotel.checkin)} → ${escapeHtml(hotel.checkout)}</span>
+                </div>
+                <a href="${buildWhatsappUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">
+                  Book via WhatsApp
+                </a>
+              </div>
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+  }
+}
+
+async function executeSearch() {
+  const dest = resolveDestinationQuery(el.inputDestination.value || 'Paris');
+  const origin = (el.inputOrigin.value || 'TNG').trim().toUpperCase();
+  const checkin = el.inputCheckin.value || formatDateOffset(14);
+  const checkout = el.inputCheckout.value || formatDateOffset(17);
+  const selectedOpt = el.inputTravelers.selectedOptions[0];
+  const adults = selectedOpt?.dataset.adults || '2';
+  const currency = state.settings.currency;
+  const demoParam = state.settings.demoMode ? '&demo=true' : '';
+
+  renderSkeletons();
+  el.resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  try {
+    let url = '';
+    if (state.mode === 'flights') {
+      el.resultsTitle.textContent = `Flights: ${origin} → ${dest.city} (${dest.iata})`;
+      el.resultsSubtitle.textContent = `${checkin} · ${el.inputTravelers.value}`;
+      url = `/api/search/flights?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest.iata)}&date=${encodeURIComponent(checkin)}&currency=${encodeURIComponent(currency)}${demoParam}`;
+    } else {
+      el.resultsTitle.textContent = `Hotels in ${dest.city}`;
+      el.resultsSubtitle.textContent = `${checkin} to ${checkout} · ${el.inputTravelers.value}`;
+      url = `/api/search/hotels?city=${encodeURIComponent(dest.city)}&checkin=${encodeURIComponent(checkin)}&checkout=${encodeURIComponent(checkout)}&adults=${encodeURIComponent(adults)}&currency=${encodeURIComponent(currency)}${demoParam}`;
+    }
+
+    const res = await fetch(url);
+    const contentType = res.headers.get('content-type') || '';
+    const data = contentType.includes('application/json')
+      ? await res.json()
+      : { error: `Server returned status ${res.status}` };
+
+    if (!res.ok) {
+      throw new Error(data.error || 'Search failed');
+    }
+
+    state.results = state.mode === 'flights' ? data.flights || [] : data.hotels || [];
+    state.lastSource = data.source || 'demo';
+
+    el.resultsSourceBadge.textContent =
+      state.lastSource === 'live'
+        ? `Live Scrappa${data.cached ? ' · Cached' : ''}`
+        : 'Demo Mode';
+    el.resultsSourceBadge.classList.toggle('live', state.lastSource === 'live');
+
+    renderResults();
+  } catch (err) {
+    renderErrorState(err.message);
+  }
+}
+
+function openDrawer() {
+  el.drawerBackdrop.classList.remove('hidden');
+  el.settingsDrawer.classList.add('open');
+  el.settingsDrawer.setAttribute('aria-hidden', 'false');
+  el.menuDrawerBtn.setAttribute('aria-expanded', 'true');
+}
+
+function closeDrawer() {
+  el.drawerBackdrop.classList.add('hidden');
+  el.settingsDrawer.classList.remove('open');
+  el.settingsDrawer.setAttribute('aria-hidden', 'true');
+  el.menuDrawerBtn.setAttribute('aria-expanded', 'false');
+}
+
+function openModal(title, htmlContent) {
+  el.modalTitle.textContent = title;
+  el.modalBody.innerHTML = htmlContent;
+  el.modalBackdrop.classList.remove('hidden');
+}
+
+function closeModal() {
+  el.modalBackdrop.classList.add('hidden');
+}
+
+function openAllDestinationsModal() {
+  const html = `
+    <div class="modal-dest-grid">
+      ${DESTINATIONS.map(
+        (d) => `
+        <button type="button" class="dest-card modal-dest-item" data-city="${escapeHtml(d.city)}" data-iata="${escapeHtml(d.iata)}">
+          <img src="${escapeHtml(d.image)}" alt="${escapeHtml(d.city)}, ${escapeHtml(d.country)}" class="dest-card-img" />
+          <div class="dest-card-overlay">
+            <div class="dest-card-title-row">
+              <span class="dest-city">${escapeHtml(d.city)}</span>
+            </div>
+            <span class="dest-country">${escapeHtml(d.country)} · ${escapeHtml(d.iata)}</span>
+          </div>
+        </button>
+      `
+      ).join('')}
+    </div>
+  `;
+  openModal('All Curated Destinations', html);
+
+  el.modalBody.querySelectorAll('.modal-dest-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const city = btn.dataset.city;
+      const iata = btn.dataset.iata;
+      el.inputDestination.value = `${city} (${iata})`;
+      state.selectedDestination = { city, iata };
+      closeModal();
+      executeSearch();
+    });
+  });
+}
+
+function openArticleModal(articleId) {
+  const article = BLOG_ARTICLES[articleId];
+  if (!article) return;
+  const html = `
+    <img src="${escapeHtml(article.image)}" alt="${escapeHtml(article.title)}" class="article-hero-img" />
+    <span class="blog-tag">${escapeHtml(article.tag)}</span>
+    <div class="article-prose">
+      ${article.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}
+    </div>
+  `;
+  openModal(article.title, html);
+}
+
+function openAllArticlesModal() {
+  const html = `
+    <div class="article-prose">
+      ${Object.values(BLOG_ARTICLES)
+        .map(
+          (a) => `
+        <div style="margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid var(--border-hairline);">
+          <span class="blog-tag">${escapeHtml(a.tag)}</span>
+          <h3 style="font-family: var(--font-serif); margin-bottom: 8px;">${escapeHtml(a.title)}</h3>
+          <p>${escapeHtml(a.paragraphs[0])}</p>
+          <button type="button" class="text-link-btn open-single-article" data-article-id="${escapeHtml(a.id)}">Read full story →</button>
+        </div>
+      `
+        )
+        .join('')}
+    </div>
+  `;
+  openModal('Voyage Travel Journal', html);
+
+  el.modalBody.querySelectorAll('.open-single-article').forEach((btn) => {
+    btn.addEventListener('click', () => openArticleModal(btn.dataset.articleId));
+  });
+}
+
+function bindEvents() {
+  // Frosted header on scroll
+  const siteHeader = document.getElementById('site-header');
+  const syncHeaderScroll = () => {
+    siteHeader?.classList.toggle('scrolled', window.scrollY > 24);
+  };
+  window.addEventListener('scroll', syncHeaderScroll, { passive: true });
+  syncHeaderScroll();
+
+  // Default dates
+  el.inputCheckin.value = formatDateOffset(14);
+  el.inputCheckout.value = formatDateOffset(17);
+
+  // Mode switcher
+  el.tabFlights.addEventListener('click', () => setMode('flights'));
+  el.tabHotels.addEventListener('click', () => setMode('hotels'));
+
+  // Search form submit
+  el.searchForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    el.destSuggestions.classList.add('hidden');
+    executeSearch();
+  });
+
+  // Autocomplete
+  el.inputDestination.addEventListener('focus', () => renderAutocomplete(el.inputDestination.value));
+  el.inputDestination.addEventListener('input', () => renderAutocomplete(el.inputDestination.value));
+
+  el.destSuggestions.addEventListener('click', (e) => {
+    const item = e.target.closest('.autocomplete-item');
+    if (!item) return;
+    el.inputDestination.value = `${item.dataset.city} (${item.dataset.iata})`;
+    el.destSuggestions.classList.add('hidden');
+    el.inputDestination.setAttribute('aria-expanded', 'false');
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.search-field-dest')) {
+      el.destSuggestions.classList.add('hidden');
+      el.inputDestination.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  // Sort chips
+  el.sortCheapest.addEventListener('click', () => {
+    state.sort = 'cheapest';
+    el.sortCheapest.classList.add('active');
+    el.sortBest.classList.remove('active');
+    renderResults();
+  });
+
+  el.sortBest.addEventListener('click', () => {
+    state.sort = 'best';
+    el.sortBest.classList.add('active');
+    el.sortCheapest.classList.remove('active');
+    renderResults();
+  });
+
+  el.closeResultsBtn.addEventListener('click', () => {
+    el.resultsSection.classList.add('hidden');
+  });
+
+  // Hero & Header search triggers
+  const focusSearch = () => {
+    document.getElementById('search-dock').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => el.inputDestination.focus(), 350);
+  };
+  el.heroCtaBtn.addEventListener('click', focusSearch);
+  el.headerSearchBtn.addEventListener('click', focusSearch);
+
+  // Popular Destination Cards
+  document.querySelectorAll('#featured-destinations-grid .dest-card').forEach((card) => {
+    card.addEventListener('click', () => {
+      const city = card.dataset.city;
+      const iata = card.dataset.iata;
+      el.inputDestination.value = `${city} (${iata})`;
+      executeSearch();
+    });
+  });
+
+  el.viewAllDestBtn.addEventListener('click', openAllDestinationsModal);
+
+  // Special Offer CTA
+  el.offerBookBtn.addEventListener('click', () => {
+    const url = buildWhatsappUrl(
+      'Hello Voyage! I would like to claim the 30% Off seasonal offer on my next trip.'
+    );
+    window.open(url, '_blank', 'noopener,noreferrer');
+  });
+
+  // Blog Cards
+  document.querySelectorAll('.blog-card').forEach((card) => {
+    const handler = () => openArticleModal(card.dataset.articleId);
+    card.addEventListener('click', handler);
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handler();
+      }
+    });
+  });
+  el.viewAllArticlesBtn.addEventListener('click', openAllArticlesModal);
+
+  // Legal Footer Buttons
+  document.querySelectorAll('[data-legal]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const doc = LEGAL_DOCS[btn.dataset.legal];
+      if (!doc) return;
+      openModal(
+        doc.title,
+        `<div class="article-prose">${doc.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}</div>`
+      );
+    });
+  });
+
+  // Drawer Controls
+  el.menuDrawerBtn.addEventListener('click', openDrawer);
+  el.closeDrawerBtn.addEventListener('click', closeDrawer);
+  el.drawerBackdrop.addEventListener('click', closeDrawer);
+  document.querySelectorAll('.drawer-nav-link').forEach((link) => {
+    link.addEventListener('click', closeDrawer);
+  });
+
+  el.saveSettingsBtn.addEventListener('click', () => {
+    state.settings.whatsappNumber =
+      el.settingWhatsapp.value.replace(/\D/g, '') || '212600000000';
+    state.settings.currency = el.settingCurrency.value || 'EUR';
+    const rawMarkup = Number(el.settingMarkup.value);
+    state.settings.markupPercent =
+      Number.isFinite(rawMarkup) && rawMarkup >= 0 && rawMarkup <= 100 ? rawMarkup : 10;
+    state.settings.demoMode = el.settingDemoMode.checked;
+    state.settings.rtl = el.settingRtlMode.checked;
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.settings));
+    applyLanguage();
+    syncFooterWhatsapp();
+    closeDrawer();
+
+    if (!el.resultsSection.classList.contains('hidden')) {
+      executeSearch();
+    }
+  });
+
+  // Modal close
+  el.closeModalBtn.addEventListener('click', closeModal);
+  el.modalBackdrop.addEventListener('click', (e) => {
+    if (e.target === el.modalBackdrop) closeModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeModal();
+      closeDrawer();
+    }
+  });
+}
+
+initSettings().then(bindEvents);

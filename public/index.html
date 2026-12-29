@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voyage — Travel More | Luxury Editorial Travel Agency</title>
+  <meta name="description" content="Discover breathtaking destinations, curated flights, and luxury hotels with Voyage — Travel More. Instant concierge booking via WhatsApp." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <!-- Sticky Editorial Header -->
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a href="#home" class="brand-logo" aria-label="Voyage — Travel More Home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 2L11 13" />
+            <path d="M22 2L15 22L11 13L2 9L22 2Z" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Voyage</span>
+          <span class="brand-sub" data-i18n="brandSub">Travel More</span>
+        </span>
+      </a>
+
+      <nav class="main-nav" aria-label="Primary Navigation">
+        <a href="#home" class="nav-link active" data-i18n="navHome">Home</a>
+        <a href="#destinations" class="nav-link" data-i18n="navDestinations">Destinations</a>
+        <a href="#about" class="nav-link" data-i18n="navAbout">About</a>
+        <a href="#blog" class="nav-link" data-i18n="navBlog">Blog</a>
+        <a href="#contact" class="nav-link" data-i18n="navContact">Contact</a>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="icon-btn" id="header-search-btn" aria-label="Jump to search">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8" />
+            <path d="M21 21l-4.35-4.35" />
+          </svg>
+        </button>
+        <button type="button" class="icon-btn" id="menu-drawer-btn" aria-label="Open menu and agency settings" aria-expanded="false" aria-controls="settings-drawer">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="home">
+    <!-- Hero Section + Overlapping Search Bar -->
+    <section class="hero-wrapper">
+      <div class="hero-banner">
+        <img src="/assets/images/hero-santorini.jpg" alt="Traveler overlooking Santorini blue-domed churches at golden hour" class="hero-bg-img" />
+        <div class="hero-gradient-wash" aria-hidden="true"></div>
+
+        <div class="container hero-content">
+          <div class="hero-copy-stack">
+            <div class="eyebrow-row">
+              <span class="eyebrow-text" data-i18n="heroEyebrow">EXPLORE THE WORLD</span>
+              <span class="eyebrow-rule" aria-hidden="true"></span>
+            </div>
+            <h1 class="hero-title" data-i18n="heroTitle">Travel More,<br />Live Better</h1>
+            <p class="hero-subtitle" data-i18n="heroSubtitle">
+              Discover breathtaking destinations, create unforgettable memories.
+            </p>
+            <button type="button" class="btn-pill btn-pill-dark" id="hero-cta-btn">
+              <span data-i18n="heroCta">Plan Your Trip</span>
+              <span class="arrow-icon" aria-hidden="true">→</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Floating Pill Search Bar -->
+      <div class="container search-dock" id="search-dock">
+        <div class="search-mode-switcher" role="tablist" aria-label="Search type">
+          <button type="button" role="tab" id="tab-flights" class="mode-tab active" aria-selected="true" data-mode="flights">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+            </svg>
+            <span data-i18n="modeFlights">Flights</span>
+          </button>
+          <button type="button" role="tab" id="tab-hotels" class="mode-tab" aria-selected="false" data-mode="hotels">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 21h18" />
+              <path d="M5 21V7l8-4v18" />
+              <path d="M19 21V11l-6-4" />
+              <path d="M9 9v.01" />
+              <path d="M9 12v.01" />
+              <path d="M9 15v.01" />
+              <path d="M9 18v.01" />
+            </svg>
+            <span data-i18n="modeHotels">Hotels</span>
+          </button>
+        </div>
+
+        <form class="search-pill-bar" id="travel-search-form" autocomplete="off">
+          <!-- Origin (Flights mode only) -->
+          <div class="search-field" id="field-origin">
+            <span class="field-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+              </svg>
+            </span>
+            <div class="field-input-wrap">
+              <label for="input-origin" class="field-label" data-i18n="labelFrom">From</label>
+              <input type="text" id="input-origin" name="origin" value="TNG" placeholder="TNG (Tangier)" maxlength="3" class="field-control" aria-label="Origin airport IATA code" />
+            </div>
+          </div>
+
+          <div class="field-divider" id="divider-origin" aria-hidden="true"></div>
+
+          <!-- Destination -->
+          <div class="search-field search-field-dest">
+            <span class="field-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                <circle cx="12" cy="10" r="3" />
+              </svg>
+            </span>
+            <div class="field-input-wrap">
+              <label for="input-destination" class="field-label" data-i18n="labelDestination">Destination</label>
+              <input type="text" id="input-destination" name="destination" placeholder="Where to?" class="field-control" aria-label="Destination city or airport" aria-expanded="false" aria-controls="destination-suggestions" />
+              <div class="autocomplete-dropdown hidden" id="destination-suggestions" role="listbox"></div>
+            </div>
+          </div>
+
+          <div class="field-divider" aria-hidden="true"></div>
+
+          <!-- Check In / Departure Date -->
+          <div class="search-field">
+            <span class="field-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+              </svg>
+            </span>
+            <div class="field-input-wrap">
+              <label for="input-checkin" class="field-label" id="label-checkin" data-i18n="labelCheckIn">Check In</label>
+              <input type="date" id="input-checkin" name="checkin" class="field-control" />
+            </div>
+          </div>
+
+          <!-- Optional Check Out (Hotels mode only) -->
+          <div class="field-divider hidden" id="divider-checkout" aria-hidden="true"></div>
+          <div class="search-field hidden" id="field-checkout">
+            <span class="field-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+              </svg>
+            </span>
+            <div class="field-input-wrap">
+              <label for="input-checkout" class="field-label" data-i18n="labelCheckOut">Check Out</label>
+              <input type="date" id="input-checkout" name="checkout" class="field-control" />
+            </div>
+          </div>
+
+          <div class="field-divider" aria-hidden="true"></div>
+
+          <!-- Travelers -->
+          <div class="search-field">
+            <span class="field-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </span>
+            <div class="field-input-wrap">
+              <label for="input-travelers" class="field-label" data-i18n="labelTravelers">Travelers</label>
+              <select id="input-travelers" name="travelers" class="field-control">
+                <option value="1 Adult" data-adults="1">1 Adult</option>
+                <option value="2 Adults" data-adults="2" selected>2 Adults</option>
+                <option value="3 Adults" data-adults="3">3 Adults</option>
+                <option value="2 Adults + Kids" data-adults="2">2 Adults + Kids</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-pill btn-pill-dark search-submit-btn" id="search-submit-btn">
+            <span id="search-submit-label" data-i18n="searchFlights">Search Flights</span>
+            <span class="arrow-icon" aria-hidden="true">→</span>
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Live Results Panel -->
+    <section class="results-section hidden" id="results-section" aria-live="polite">
+      <div class="container">
+        <div class="results-header">
+          <div>
+            <div class="results-meta-row">
+              <span class="results-eyebrow" id="results-eyebrow">CURATED RESULTS</span>
+              <span class="source-badge" id="results-source-badge">Demo Mode</span>
+            </div>
+            <h2 class="section-heading results-title" id="results-title">Available Flights</h2>
+            <p class="results-subtitle" id="results-subtitle"></p>
+          </div>
+
+          <div class="results-controls">
+            <div class="sort-chips" role="group" aria-label="Sort results">
+              <button type="button" class="sort-chip active" data-sort="cheapest" id="sort-cheapest" data-i18n="sortCheapest">Cheapest</button>
+              <button type="button" class="sort-chip" data-sort="best" id="sort-best" data-i18n="sortBestValue">Best Value</button>
+            </div>
+            <button type="button" class="close-results-btn" id="close-results-btn" aria-label="Hide search results">✕</button>
+          </div>
+        </div>
+
+        <div id="results-grid" class="results-grid"></div>
+      </div>
+    </section>
+
+    <!-- Trust Features Bar -->
+    <section class="trust-section" id="about">
+      <div class="container">
+        <div class="trust-grid">
+          <div class="trust-item">
+            <span class="trust-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+              </svg>
+            </span>
+            <h3 class="trust-title" data-i18n="trust1Title">Best Prices</h3>
+            <p class="trust-sub" data-i18n="trust1Sub">Guaranteed</p>
+          </div>
+
+          <div class="trust-item">
+            <span class="trust-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                <path d="M9 12l2 2 4-4" />
+              </svg>
+            </span>
+            <h3 class="trust-title" data-i18n="trust2Title">Safe &amp; Secure</h3>
+            <p class="trust-sub" data-i18n="trust2Sub">Booking</p>
+          </div>
+
+          <div class="trust-item">
+            <span class="trust-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+                <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+              </svg>
+            </span>
+            <h3 class="trust-title" data-i18n="trust3Title">24/7 Support</h3>
+            <p class="trust-sub" data-i18n="trust3Sub">Always Here</p>
+          </div>
+
+          <div class="trust-item">
+            <span class="trust-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+              </svg>
+            </span>
+            <h3 class="trust-title" data-i18n="trust4Title">Trusted by</h3>
+            <p class="trust-sub" data-i18n="trust4Sub">Millions</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Popular Destinations (Asymmetric 12-Col Layout) -->
+    <section class="destinations-section" id="destinations">
+      <div class="container">
+        <div class="destinations-layout">
+          <div class="destinations-intro">
+            <h2 class="section-heading" data-i18n="popDestTitle">Popular<br />Destinations</h2>
+            <p class="section-copy" data-i18n="popDestCopy">
+              Explore the most loved places around the world.
+            </p>
+            <button type="button" class="btn-pill btn-pill-dark" id="view-all-dest-btn">
+              <span data-i18n="viewAllDest">View All Destinations</span>
+              <span class="arrow-icon" aria-hidden="true">→</span>
+            </button>
+          </div>
+
+          <div class="destinations-cards" id="featured-destinations-grid">
+            <!-- Paris -->
+            <button type="button" class="dest-card" data-city="Paris" data-iata="CDG" aria-label="Search Paris, France">
+              <img src="/assets/images/dest-paris.jpg" alt="Eiffel Tower in Paris, France at golden hour" class="dest-card-img" loading="lazy" />
+              <div class="dest-card-overlay">
+                <div class="dest-card-title-row">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z" />
+                  </svg>
+                  <span class="dest-city">Paris</span>
+                </div>
+                <span class="dest-country">France</span>
+              </div>
+            </button>
+
+            <!-- Santorini -->
+            <button type="button" class="dest-card" data-city="Santorini" data-iata="JTR" aria-label="Search Santorini, Greece">
+              <img src="/assets/images/dest-santorini.jpg" alt="Blue-domed white churches in Oia, Santorini, Greece" class="dest-card-img" loading="lazy" />
+              <div class="dest-card-overlay">
+                <div class="dest-card-title-row">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z" />
+                  </svg>
+                  <span class="dest-city">Santorini</span>
+                </div>
+                <span class="dest-country">Greece</span>
+              </div>
+            </button>
+
+            <!-- Dubai -->
+            <button type="button" class="dest-card" data-city="Dubai" data-iata="DXB" aria-label="Search Dubai, UAE">
+              <img src="/assets/images/dest-dubai.jpg" alt="Burj Khalifa and Dubai skyline at sunset" class="dest-card-img" loading="lazy" />
+              <div class="dest-card-overlay">
+                <div class="dest-card-title-row">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z" />
+                  </svg>
+                  <span class="dest-city">Dubai</span>
+                </div>
+                <span class="dest-country">UAE</span>
+              </div>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Special Offer Banner -->
+    <section class="offer-section">
+      <div class="container">
+        <div class="offer-banner">
+          <img src="/assets/images/offer-airplane.jpg" alt="Commercial airplane soaring through golden sunset clouds" class="offer-bg-img" loading="lazy" />
+          <div class="offer-gradient-wash" aria-hidden="true"></div>
+          <div class="offer-content">
+            <div class="eyebrow-row eyebrow-row-light">
+              <span class="eyebrow-text" data-i18n="offerEyebrow">Special Offer</span>
+              <span class="eyebrow-rule" aria-hidden="true"></span>
+            </div>
+            <h2 class="offer-title" data-i18n="offerTitle">Get 30% Off</h2>
+            <p class="offer-subtitle" data-i18n="offerSubtitle">On Your Next Adventure</p>
+            <button type="button" class="btn-pill btn-pill-light" id="offer-book-btn">
+              <span data-i18n="offerCta">Book Now</span>
+              <span class="arrow-icon" aria-hidden="true">→</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Travel Blog -->
+    <section class="blog-section" id="blog">
+      <div class="container">
+        <div class="blog-header">
+          <div>
+            <h2 class="section-heading" data-i18n="blogTitle">Travel Blog</h2>
+            <p class="section-copy" data-i18n="blogSubtitle">Tips, guides and inspiration for your next journey.</p>
+          </div>
+          <button type="button" class="text-link-btn" id="view-all-articles-btn">
+            <span data-i18n="viewAllArticles">View All Articles</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+
+        <div class="blog-grid" id="blog-grid">
+          <article class="blog-card" data-article-id="maldives" tabindex="0" role="button" aria-label="Read article: Overwater Sanctuaries of the Indian Ocean">
+            <div class="blog-img-wrap">
+              <img src="/assets/images/blog-maldives.jpg" alt="Overwater bungalows in a crystal clear Maldives lagoon" class="blog-img" loading="lazy" />
+            </div>
+          </article>
+
+          <article class="blog-card" data-article-id="alps" tabindex="0" role="button" aria-label="Read article: Slow Travel Through the Swiss Alpine Lakes">
+            <div class="blog-img-wrap">
+              <img src="/assets/images/blog-alps.jpg" alt="Serene turquoise alpine lake surrounded by pine forests and snow-capped peaks" class="blog-img" loading="lazy" />
+            </div>
+          </article>
+
+          <article class="blog-card" data-article-id="europe" tabindex="0" role="button" aria-label="Read article: Hidden Sunlit Alleys of the Mediterranean">
+            <div class="blog-img-wrap">
+              <img src="/assets/images/blog-europe.jpg" alt="Sunlit European cobblestone alley with bougainvillea flowers" class="blog-img" loading="lazy" />
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Editorial Footer -->
+  <footer class="site-footer" id="contact">
+    <div class="container footer-inner">
+      <a href="#home" class="brand-logo" aria-label="Voyage — Travel More">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 2L11 13" />
+            <path d="M22 2L15 22L11 13L2 9L22 2Z" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Voyage</span>
+          <span class="brand-sub" data-i18n="brandSub">Travel More</span>
+        </span>
+      </a>
+
+      <div class="footer-right-group">
+        <div class="social-icons">
+          <a href="#contact" class="social-circle" aria-label="Facebook">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
+          </a>
+          <a href="#contact" class="social-circle" aria-label="Instagram">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+          </a>
+          <a href="#contact" class="social-circle" aria-label="YouTube">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"/><polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" fill="#FFFFFF"/></svg>
+          </a>
+          <a href="#contact" class="social-circle" aria-label="Pinterest">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12c0 4.24 2.65 7.86 6.39 9.29-.09-.78-.17-1.98.04-2.83.18-.77 1.18-5.01 1.18-5.01s-.3-.6-.3-1.49c0-1.4.81-2.44 1.82-2.44.86 0 1.27.64 1.27 1.41 0 .86-.55 2.15-.83 3.34-.24 1 .5 1.81 1.48 1.81 1.78 0 3.15-1.88 3.15-4.59 0-2.4-1.72-4.08-4.18-4.08-2.85 0-4.52 2.14-4.52 4.35 0 .86.33 1.78.75 2.28.08.1.09.19.07.29-.08.31-.25 1-.28 1.14-.04.18-.15.22-.34.13-1.25-.58-2.03-2.41-2.03-3.88 0-3.16 2.3-6.06 6.62-6.06 3.48 0 6.18 2.48 6.18 5.79 0 3.45-2.18 6.23-5.2 6.23-1.01 0-1.97-.53-2.3-1.15l-.63 2.38c-.23.87-.84 1.96-1.25 2.62.94.29 1.94.45 2.98.45 5.52 0 10-4.48 10-10S17.52 2 12 2z"/></svg>
+          </a>
+        </div>
+        <span class="footer-v-divider" aria-hidden="true"></span>
+        <div class="footer-links">
+          <button type="button" class="footer-link-btn" data-legal="privacy" data-i18n="footerPrivacy">Privacy Policy</button>
+          <button type="button" class="footer-link-btn" data-legal="terms" data-i18n="footerTerms">Terms &amp; Conditions</button>
+          <a href="#" id="footer-whatsapp-btn" target="_blank" rel="noopener noreferrer" data-i18n="footerContact">Contact</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Slide-Over Menu & Agency Settings Drawer -->
+  <div class="drawer-backdrop hidden" id="drawer-backdrop"></div>
+  <aside class="settings-drawer" id="settings-drawer" aria-hidden="true" aria-label="Menu and Agency Settings">
+    <div class="drawer-header">
+      <span class="brand-name">Voyage</span>
+      <button type="button" class="icon-btn" id="close-drawer-btn" aria-label="Close drawer">✕</button>
+    </div>
+
+    <div class="drawer-body">
+      <nav class="drawer-nav" aria-label="Mobile Navigation">
+        <a href="#home" class="drawer-nav-link" data-i18n="navHome">Home</a>
+        <a href="#destinations" class="drawer-nav-link" data-i18n="navDestinations">Destinations</a>
+        <a href="#about" class="drawer-nav-link" data-i18n="navAbout">About</a>
+        <a href="#blog" class="drawer-nav-link" data-i18n="navBlog">Blog</a>
+        <a href="#contact" class="drawer-nav-link" data-i18n="navContact">Contact</a>
+      </nav>
+
+      <hr class="drawer-divider" />
+
+      <div class="drawer-settings">
+        <h3 class="drawer-section-title" data-i18n="agencySettings">Agency Settings</h3>
+
+        <div class="setting-group">
+          <label for="setting-whatsapp" class="setting-label" data-i18n="settingWhatsapp">WhatsApp Number</label>
+          <input type="text" id="setting-whatsapp" class="setting-input" placeholder="212600000000" />
+        </div>
+
+        <div class="setting-group">
+          <label for="setting-currency" class="setting-label" data-i18n="settingCurrency">Currency</label>
+          <select id="setting-currency" class="setting-input">
+            <option value="EUR">EUR (€)</option>
+            <option value="USD">USD ($)</option>
+            <option value="MAD">MAD (DH)</option>
+          </select>
+        </div>
+
+        <div class="setting-group">
+          <label for="setting-markup" class="setting-label" data-i18n="settingMarkup">Agency Markup (%)</label>
+          <input type="number" id="setting-markup" class="setting-input" min="0" max="100" step="1" value="10" />
+        </div>
+
+        <div class="setting-toggle-row">
+          <div>
+            <span class="setting-label" data-i18n="settingDemo">Demo / Fallback Mode</span>
+            <p class="setting-hint" id="demo-status-hint">Use sample inventory without spending API credits</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="setting-demo-mode" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-toggle-row">
+          <div>
+            <span class="setting-label" data-i18n="settingRtl">العربية (RTL Mode)</span>
+            <p class="setting-hint">Switch interface to Arabic right-to-left</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="setting-rtl-mode" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <button type="button" class="btn-pill btn-pill-dark drawer-save-btn" id="save-settings-btn" data-i18n="saveSettings">
+          Save Settings
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Modal Backdrop (Destinations / Blog Reader / Legal) -->
+  <div class="modal-backdrop hidden" id="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-title">Modal Title</h2>
+        <button type="button" class="icon-btn" id="close-modal-btn" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

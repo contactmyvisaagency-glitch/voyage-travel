@@ -1,0 +1,294 @@
+import { TtlCache } from './cache.js';
+import { getDemoFlights, getDemoHotels } from './demoData.js';
+
+const CACHE_TTL_MS = 20 * 60 * 1000; // 20 minutes
+const UPSTREAM_TIMEOUT_MS = 25 * 1000; // 25 seconds
+
+const flightCache = new TtlCache(CACHE_TTL_MS);
+const hotelCache = new TtlCache(CACHE_TTL_MS);
+
+const IATA_RE = /^[A-Z]{3}$/;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ALLOWED_CURRENCIES = new Set(['EUR', 'USD', 'MAD']);
+
+export function sanitizeIata(value, fallback = '') {
+  const cleaned = String(value || fallback).trim().toUpperCase().replace(/[^A-Z]/g, '');
+  return IATA_RE.test(cleaned) ? cleaned : null;
+}
+
+export function sanitizeDate(value) {
+  const cleaned = String(value || '').trim();
+  if (!ISO_DATE_RE.test(cleaned)) return null;
+  const parsed = new Date(`${cleaned}T00:00:00Z`);
+  return Number.isNaN(parsed.getTime()) ? null : cleaned;
+}
+
+export function addDaysIso(isoDate, days) {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+export function sanitizeCity(value) {
+  const cleaned = String(value || '')
+    .trim()
+    .replace(/[^\p{L}\p{N}\s,.-]/gu, '')
+    .slice(0, 80);
+  return cleaned.length >= 2 ? cleaned : null;
+}
+
+export function sanitizeAdults(value) {
+  const num = Number.parseInt(String(value || '2'), 10);
+  if (Number.isNaN(num) || num < 1) return 1;
+  if (num > 9) return 9;
+  return num;
+}
+
+export function sanitizeCurrency(value, fallback = 'EUR') {
+  const upper = String(value || fallback).trim().toUpperCase();
+  return ALLOWED_CURRENCIES.has(upper) ? upper : 'EUR';
+}
+
+async function fetchWithTimeout(url, options = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      ...options,
+      signal: controller.signal,
+    });
+    return res;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function normalizeFlightItem(flight, idx, origin, destination, date) {
+  const legs = Array.isArray(flight?.legs) ? flight.legs : [];
+  const firstLeg = legs[0] || {};
+  const lastLeg = legs[legs.length - 1] || firstLeg;
+
+  const airline =
+    firstLeg.airline ||
+    firstLeg.airline_name ||
+    flight.airline ||
+    'Partner Carrier';
+  const flightNumber =
+    firstLeg.flight_number ||
+    firstLeg.flightNumber ||
+    flight.flight_number ||
+    `VY ${100 + idx}`;
+
+  const departureTime =
+    firstLeg.departure_time ||
+    firstLeg.departureTime ||
+    flight.departure_time ||
+    '09:00';
+  const arrivalTime =
+    lastLeg.arrival_time ||
+    lastLeg.arrivalTime ||
+    flight.arrival_time ||
+    '12:30';
+
+  const durationMinutes =
+    Number(flight.total_duration_minutes || flight.duration_minutes || 0) || 180;
+  const stops = Math.max(0, legs.length > 0 ? legs.length - 1 : Number(flight.stops || 0));
+
+  const rawPrice =
+    typeof flight.price === 'object' ? flight.price?.amount : flight.price;
+  const basePrice = Number(String(rawPrice ?? 0).replace(/[^0-9.]/g, '')) || 0;
+  const currency = sanitizeCurrency(flight.currency || flight.price?.currency, 'EUR');
+
+  return {
+    id: flight.id || `scrappa-fl-${origin}-${destination}-${idx}`,
+    airline,
+    flightNumber,
+    origin: firstLeg.origin || origin,
+    destination: lastLeg.destination || destination,
+    departureDate: date,
+    departureTime,
+    arrivalTime,
+    durationMinutes,
+    stops,
+    stopLabel: stops === 0 ? 'Direct' : `${stops} Stop${stops > 1 ? 's' : ''}`,
+    basePrice,
+    currency,
+    legs: legs.map((leg) => ({
+      origin: leg.origin || origin,
+      destination: leg.destination || destination,
+      airline: leg.airline || leg.airline_name || airline,
+      flightNumber: leg.flight_number || flightNumber,
+      departureTime: leg.departure_time || departureTime,
+      arrivalTime: leg.arrival_time || arrivalTime,
+    })),
+  };
+}
+
+function normalizeHotelItem(hotel, idx, city, checkin, checkout, adults, currency) {
+  const rawPrice =
+    hotel.price_per_night ??
+    hotel.price ??
+    hotel.min_total_price ??
+    hotel.composite_price_breakdown?.gross_amount_per_night?.value ??
+    0;
+  const numericPrice = Number(String(rawPrice).replace(/[^0-9.]/g, '')) || 0;
+
+  const rawRating = hotel.review_score ?? hotel.rating ?? hotel.score ?? 8.8;
+  const rating = Number(rawRating) || 8.8;
+
+  const reviews = Number(hotel.review_nr ?? hotel.reviews_count ?? hotel.reviews ?? 120) || 120;
+  const image =
+    hotel.main_photo_url ||
+    hotel.max_photo_url ||
+    hotel.photo ||
+    hotel.image ||
+    '/assets/images/blog-europe.jpg';
+
+  return {
+    id: hotel.hotel_id || hotel.id || `scrappa-ht-${idx}`,
+    name: hotel.hotel_name || hotel.name || `Luxury Stay ${city}`,
+    area: hotel.district || hotel.address || hotel.city || city,
+    city,
+    checkin,
+    checkout,
+    adults,
+    rating: Math.min(10, Math.max(1, Number(rating.toFixed(1)))),
+    reviews,
+    basePricePerNight: Math.round(numericPrice),
+    currency: sanitizeCurrency(hotel.currency || currency, currency),
+    image,
+  };
+}
+
+export async function searchFlights({ origin, destination, date, currency = 'EUR', forceDemo = false }) {
+  const cacheKey = `${origin}:${destination}:${date}:${currency}:${forceDemo ? 'demo' : 'live'}`;
+  const cached = flightCache.get(cacheKey);
+  if (cached) {
+    return { ...cached, cached: true };
+  }
+
+  const apiKey = process.env.SCRAPPA_API_KEY?.trim();
+  if (!apiKey || forceDemo) {
+    const results = getDemoFlights({ origin, destination, date, currency });
+    const payload = {
+      source: 'demo',
+      cached: false,
+      query: { origin, destination, date, currency },
+      flights: results,
+    };
+    flightCache.set(cacheKey, payload);
+    return payload;
+  }
+
+  const url = new URL('https://scrappa.co/api/flights/one-way');
+  url.searchParams.set('origin', origin);
+  url.searchParams.set('destination', destination);
+  url.searchParams.set('departure_date', date);
+
+  const response = await fetchWithTimeout(url.toString(), {
+    method: 'GET',
+    headers: {
+      'X-API-KEY': apiKey,
+      Accept: 'application/json',
+    },
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    const error = new Error(`Upstream flight provider returned ${response.status}`);
+    error.status = response.status;
+    error.details = errText.slice(0, 200);
+    throw error;
+  }
+
+  const json = await response.json();
+  const rawFlights = Array.isArray(json?.data?.flights)
+    ? json.data.flights
+    : Array.isArray(json?.flights)
+      ? json.flights
+      : [];
+
+  const flights = rawFlights.map((f, idx) =>
+    normalizeFlightItem(f, idx, origin, destination, date)
+  );
+
+  const payload = {
+    source: 'live',
+    cached: false,
+    query: { origin, destination, date, currency },
+    flights,
+  };
+  flightCache.set(cacheKey, payload);
+  return payload;
+}
+
+export async function searchHotels({ city, checkin, checkout, adults = 2, currency = 'EUR', forceDemo = false }) {
+  const effectiveCheckout = checkout || addDaysIso(checkin, 3);
+  const cacheKey = `${city.toLowerCase()}:${checkin}:${effectiveCheckout}:${adults}:${currency}:${forceDemo ? 'demo' : 'live'}`;
+  const cached = hotelCache.get(cacheKey);
+  if (cached) {
+    return { ...cached, cached: true };
+  }
+
+  const apiKey = process.env.SCRAPPA_API_KEY?.trim();
+  if (!apiKey || forceDemo) {
+    const results = getDemoHotels({
+      city,
+      checkin,
+      checkout: effectiveCheckout,
+      adults,
+      currency,
+    });
+    const payload = {
+      source: 'demo',
+      cached: false,
+      query: { city, checkin, checkout: effectiveCheckout, adults, currency },
+      hotels: results,
+    };
+    hotelCache.set(cacheKey, payload);
+    return payload;
+  }
+
+  const url = new URL('https://scrappa.co/api/booking/search');
+  url.searchParams.set('ss', city);
+  url.searchParams.set('checkin', checkin);
+  url.searchParams.set('checkout', effectiveCheckout);
+  url.searchParams.set('group_adults', String(adults));
+  url.searchParams.set('currency', currency);
+
+  const response = await fetchWithTimeout(url.toString(), {
+    method: 'GET',
+    headers: {
+      'x-api-key': apiKey,
+      Accept: 'application/json',
+    },
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    const error = new Error(`Upstream hotel provider returned ${response.status}`);
+    error.status = response.status;
+    error.details = errText.slice(0, 200);
+    throw error;
+  }
+
+  const json = await response.json();
+  const rawResults = Array.isArray(json?.data?.results)
+    ? json.data.results
+    : Array.isArray(json?.results)
+      ? json.results
+      : [];
+
+  const hotels = rawResults.map((h, idx) =>
+    normalizeHotelItem(h, idx, city, checkin, effectiveCheckout, adults, currency)
+  );
+
+  const payload = {
+    source: 'live',
+    cached: false,
+    query: { city, checkin, checkout: effectiveCheckout, adults, currency },
+    hotels,
+  };
+  hotelCache.set(cacheKey, payload);
+  return payload;
+}
