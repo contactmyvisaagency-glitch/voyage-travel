@@ -1,5 +1,4 @@
 import { TtlCache } from './cache.js';
-import { getDemoFlights, getDemoHotels } from './demoData.js';
 
 const CACHE_TTL_MS = 20 * 60 * 1000; // 20 minutes
 const UPSTREAM_TIMEOUT_MS = 25 * 1000; // 25 seconds
@@ -53,17 +52,13 @@ async function fetchWithTimeout(url, options = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
   try {
-    const res = await fetch(url, {
-      ...options,
-      signal: controller.signal,
-    });
-    return res;
+    return await fetch(url, { ...options, signal: controller.signal });
   } finally {
     clearTimeout(timer);
   }
 }
 
-function normalizeFlightItem(flight, idx, origin, destination, date) {
+function normalizeFlightItem(flight, idx, origin, destination, date, returnDate = null) {
   const legs = Array.isArray(flight?.legs) ? flight.legs : [];
   const firstLeg = legs[0] || {};
   const lastLeg = legs[legs.length - 1] || firstLeg;
@@ -77,7 +72,7 @@ function normalizeFlightItem(flight, idx, origin, destination, date) {
     firstLeg.flight_number ||
     firstLeg.flightNumber ||
     flight.flight_number ||
-    `VY ${100 + idx}`;
+    `WJ ${100 + idx}`;
 
   const departureTime =
     firstLeg.departure_time ||
@@ -106,6 +101,8 @@ function normalizeFlightItem(flight, idx, origin, destination, date) {
     origin: firstLeg.origin || origin,
     destination: lastLeg.destination || destination,
     departureDate: date,
+    returnDate: returnDate || null,
+    tripType: returnDate ? 'roundtrip' : 'oneway',
     departureTime,
     arrivalTime,
     durationMinutes,
@@ -160,26 +157,17 @@ function normalizeHotelItem(hotel, idx, city, checkin, checkout, adults, currenc
   };
 }
 
-export async function searchFlights({ origin, destination, date, returnDate = null, currency = 'EUR', forceDemo = false }) {
-  const cacheKey = `${origin}:${destination}:${date}:${returnDate || 'oneway'}:${currency}:${forceDemo ? 'demo' : 'live'}`;
-  const cached = flightCache.get(cacheKey);
-  if (cached) {
-    return { ...cached, cached: true };
-  }
-
+function requireApiKey() {
   const apiKey = process.env.SCRAPPA_API_KEY?.trim();
-  if (!apiKey || forceDemo) {
-    const results = getDemoFlights({ origin, destination, date, returnDate, currency });
-    const payload = {
-      source: 'demo',
-      cached: false,
-      query: { origin, destination, date, returnDate, currency },
-      flights: results,
-    };
-    flightCache.set(cacheKey, payload);
-    return payload;
+  if (!apiKey) {
+    const err = new Error('Live search is not configured yet. Please add SCRAPPA_API_KEY to your Render environment variables.');
+    err.status = 503;
+    throw err;
   }
+  return apiKey;
+}
 
+async function fetchOneWayScrappa({ origin, destination, date, apiKey }) {
   const url = new URL('https://scrappa.co/api/flights/one-way');
   url.searchParams.set('origin', origin);
   url.searchParams.set('destination', destination);
@@ -202,52 +190,62 @@ export async function searchFlights({ origin, destination, date, returnDate = nu
   }
 
   const json = await response.json();
-  const rawFlights = Array.isArray(json?.data?.flights)
+  return Array.isArray(json?.data?.flights)
     ? json.data.flights
     : Array.isArray(json?.flights)
       ? json.flights
       : [];
+}
 
-  const flights = rawFlights.map((f, idx) =>
-    normalizeFlightItem(f, idx, origin, destination, date)
-  );
+export async function searchFlights({ origin, destination, date, returnDate = null, currency = 'EUR' }) {
+  const cacheKey = `${origin}:${destination}:${date}:${returnDate || 'oneway'}:${currency}`;
+  const cached = flightCache.get(cacheKey);
+  if (cached) {
+    return { ...cached, cached: true };
+  }
+
+  const apiKey = requireApiKey();
+
+  const outboundRaw = await fetchOneWayScrappa({ origin, destination, date, apiKey });
+  let returnRaw = [];
+  if (returnDate) {
+    try {
+      returnRaw = await fetchOneWayScrappa({ origin: destination, destination: origin, date: returnDate, apiKey });
+    } catch {
+      returnRaw = [];
+    }
+  }
+
+  const flights = outboundRaw.map((f, idx) => {
+    const normalized = normalizeFlightItem(f, idx, origin, destination, date, returnDate);
+    if (returnDate && returnRaw[idx]) {
+      const retNorm = normalizeFlightItem(returnRaw[idx], idx, destination, origin, returnDate);
+      normalized.basePrice = Math.round(normalized.basePrice + retNorm.basePrice);
+      normalized.returnFlightNumber = retNorm.flightNumber;
+      normalized.returnTime = `${retNorm.departureTime} - ${retNorm.arrivalTime}`;
+    }
+    return normalized;
+  });
 
   const payload = {
     source: 'live',
     cached: false,
-    query: { origin, destination, date, currency },
+    query: { origin, destination, date, returnDate, currency },
     flights,
   };
   flightCache.set(cacheKey, payload);
   return payload;
 }
 
-export async function searchHotels({ city, checkin, checkout, adults = 2, currency = 'EUR', forceDemo = false }) {
+export async function searchHotels({ city, checkin, checkout, adults = 2, currency = 'EUR' }) {
   const effectiveCheckout = checkout || addDaysIso(checkin, 3);
-  const cacheKey = `${city.toLowerCase()}:${checkin}:${effectiveCheckout}:${adults}:${currency}:${forceDemo ? 'demo' : 'live'}`;
+  const cacheKey = `${city.toLowerCase()}:${checkin}:${effectiveCheckout}:${adults}:${currency}`;
   const cached = hotelCache.get(cacheKey);
   if (cached) {
     return { ...cached, cached: true };
   }
 
-  const apiKey = process.env.SCRAPPA_API_KEY?.trim();
-  if (!apiKey || forceDemo) {
-    const results = getDemoHotels({
-      city,
-      checkin,
-      checkout: effectiveCheckout,
-      adults,
-      currency,
-    });
-    const payload = {
-      source: 'demo',
-      cached: false,
-      query: { city, checkin, checkout: effectiveCheckout, adults, currency },
-      hotels: results,
-    };
-    hotelCache.set(cacheKey, payload);
-    return payload;
-  }
+  const apiKey = requireApiKey();
 
   const url = new URL('https://scrappa.co/api/booking/search');
   url.searchParams.set('ss', city);

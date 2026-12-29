@@ -39,7 +39,7 @@ app.use(express.static(path.join(__dirname, 'public'), {
 app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
-    demoMode: !process.env.SCRAPPA_API_KEY?.trim(),
+    hasApiKey: Boolean(process.env.SCRAPPA_API_KEY?.trim()),
     timestamp: new Date().toISOString(),
   });
 });
@@ -52,7 +52,6 @@ app.get('/api/config', (_req, res) => {
   const defaultMarkup = Number.isFinite(rawMarkup) && rawMarkup >= 0 && rawMarkup <= 100 ? rawMarkup : 10;
 
   res.json({
-    demoMode: !hasApiKey,
     hasApiKey,
     whatsappNumber,
     defaultCurrency,
@@ -66,11 +65,10 @@ app.get('/api/search/flights', async (req, res) => {
   const date = sanitizeDate(req.query.date);
   const returnDate = req.query.returnDate ? sanitizeDate(req.query.returnDate) : null;
   const currency = sanitizeCurrency(req.query.currency, process.env.DEFAULT_CURRENCY || 'EUR');
-  const forceDemo = req.query.demo === 'true';
 
   if (!origin || !destination) {
     return res.status(400).json({
-      error: 'Invalid origin or destination IATA code. Expected 3-letter airport code (e.g. TNG, CDG).',
+      error: 'Invalid origin or destination IATA code. Expected 3-letter airport code (e.g. CMN, CDG).',
     });
   }
   if (!date) {
@@ -80,7 +78,7 @@ app.get('/api/search/flights', async (req, res) => {
   }
 
   try {
-    const data = await searchFlights({ origin, destination, date, returnDate, currency, forceDemo });
+    const data = await searchFlights({ origin, destination, date, returnDate, currency });
     return res.json(data);
   } catch (err) {
     if (err.name === 'AbortError') {
@@ -88,7 +86,7 @@ app.get('/api/search/flights', async (req, res) => {
     }
     console.error('[Flights API Error]', err.message);
     return res.status(err.status && err.status >= 400 && err.status < 600 ? err.status : 502).json({
-      error: 'Unable to fetch live flight availability right now. You can switch to Demo Mode in settings or try again.',
+      error: err.message || 'Unable to fetch live flight availability right now.',
     });
   }
 });
@@ -99,7 +97,6 @@ app.get('/api/search/hotels', async (req, res) => {
   const requestedCheckout = req.query.checkout ? sanitizeDate(req.query.checkout) : null;
   const adults = sanitizeAdults(req.query.adults);
   const currency = sanitizeCurrency(req.query.currency, process.env.DEFAULT_CURRENCY || 'EUR');
-  const forceDemo = req.query.demo === 'true';
 
   if (!city) {
     return res.status(400).json({
@@ -118,7 +115,7 @@ app.get('/api/search/hotels', async (req, res) => {
       : addDaysIso(checkin, 3);
 
   try {
-    const data = await searchHotels({ city, checkin, checkout, adults, currency, forceDemo });
+    const data = await searchHotels({ city, checkin, checkout, adults, currency });
     return res.json(data);
   } catch (err) {
     if (err.name === 'AbortError') {
@@ -126,7 +123,7 @@ app.get('/api/search/hotels', async (req, res) => {
     }
     console.error('[Hotels API Error]', err.message);
     return res.status(err.status && err.status >= 400 && err.status < 600 ? err.status : 502).json({
-      error: 'Unable to fetch live hotel availability right now. You can switch to Demo Mode in settings or try again.',
+      error: err.message || 'Unable to fetch live hotel availability right now.',
     });
   }
 });
@@ -136,6 +133,6 @@ app.get('*', (_req, res) => {
 });
 
 app.listen(PORT, () => {
-  const mode = process.env.SCRAPPA_API_KEY?.trim() ? 'LIVE SCRAPPA API' : 'DEMO / FALLBACK MODE';
-  console.log(`Voyage — Travel More running at http://localhost:${PORT} (${mode})`);
+  const mode = process.env.SCRAPPA_API_KEY?.trim() ? 'LIVE SCRAPPA API' : 'AWAITING SCRAPPA_API_KEY';
+  console.log(`Wijhati — Travel More running at http://localhost:${PORT} (${mode})`);
 });

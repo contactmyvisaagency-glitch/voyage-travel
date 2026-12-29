@@ -447,24 +447,24 @@ html[dir="rtl"] .hero-gradient-wash {
   border: 1px solid var(--border-hairline);
   border-radius: 9999px;
   box-shadow: var(--shadow-search);
-  padding: 10px 10px 10px 24px;
+  padding: 8px 8px 8px 24px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .search-field {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex: 1 1 0;
-  min-width: 120px;
+  min-width: 0;
   position: relative;
 }
 
 .search-field-origin,
 .search-field-dest {
-  flex: 1.25 1 0;
+  flex: 1.2 1 0;
 }
 
 .field-icon {
@@ -482,7 +482,7 @@ html[dir="rtl"] .hero-gradient-wash {
 }
 
 .field-label {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 600;
   color: var(--ink-primary);
   line-height: 1.2;
@@ -492,7 +492,7 @@ html[dir="rtl"] .hero-gradient-wash {
   border: none;
   background: transparent;
   outline: none;
-  font-size: 0.875rem;
+  font-size: 0.85rem;
   color: var(--ink-secondary);
   width: 100%;
   padding: 2px 0;
@@ -505,13 +505,13 @@ html[dir="rtl"] .hero-gradient-wash {
 
 .field-divider {
   width: 1px;
-  height: 34px;
+  height: 32px;
   background-color: var(--border-hairline);
   flex-shrink: 0;
 }
 
 .search-submit-btn {
-  padding: 15px 28px;
+  padding: 14px 24px;
   flex-shrink: 0;
 }
 

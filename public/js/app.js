@@ -1,6 +1,6 @@
 import { AIRPORTS, BLOG_ARTICLES, DESTINATIONS, I18N, LEGAL_DOCS } from './data.js';
 
-const STORAGE_KEY = 'voyage_agency_settings_v1';
+const STORAGE_KEY = 'wijhati_agency_settings_v1';
 
 const state = {
   mode: 'flights', // 'flights' | 'hotels'
@@ -8,13 +8,10 @@ const state = {
   sort: 'cheapest', // 'cheapest' | 'best'
   results: [],
   lastQuery: null,
-  lastSource: 'demo',
-  selectedDestination: null,
   settings: {
     whatsappNumber: '212600000000',
     currency: 'EUR',
     markupPercent: 10,
-    demoMode: true,
   },
 };
 
@@ -63,7 +60,6 @@ const el = {
   settingWhatsapp: document.getElementById('setting-whatsapp'),
   settingCurrency: document.getElementById('setting-currency'),
   settingMarkup: document.getElementById('setting-markup'),
-  settingDemoMode: document.getElementById('setting-demo-mode'),
   saveSettingsBtn: document.getElementById('save-settings-btn'),
 
   modalBackdrop: document.getElementById('modal-backdrop'),
@@ -143,7 +139,6 @@ async function initSettings() {
       state.settings.whatsappNumber = cfg.whatsappNumber || state.settings.whatsappNumber;
       state.settings.currency = cfg.defaultCurrency || state.settings.currency;
       state.settings.markupPercent = cfg.defaultMarkup ?? state.settings.markupPercent;
-      state.settings.demoMode = Boolean(cfg.demoMode);
     }
   } catch {
     // Keep defaults if offline
@@ -162,7 +157,6 @@ async function initSettings() {
   el.settingWhatsapp.value = state.settings.whatsappNumber;
   el.settingCurrency.value = state.settings.currency;
   el.settingMarkup.value = state.settings.markupPercent;
-  el.settingDemoMode.checked = state.settings.demoMode;
 
   applyLanguage();
   syncFooterWhatsapp();
@@ -292,16 +286,11 @@ function renderSkeletons() {
 function renderErrorState(message) {
   el.resultsGrid.innerHTML = `
     <div class="state-box">
-      <h3>Unable to Load Results</h3>
+      <h3>Live Availability Unavailable</h3>
       <p>${escapeHtml(message)}</p>
-      <button type="button" class="btn-pill btn-pill-dark" id="retry-demo-btn">Try Demo Results</button>
+      <a href="${buildWhatsappUrl('Hello Wijhati! I need live flight or hotel assistance.')}" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">Message Concierge on WhatsApp</a>
     </div>
   `;
-  document.getElementById('retry-demo-btn')?.addEventListener('click', () => {
-    state.settings.demoMode = true;
-    el.settingDemoMode.checked = true;
-    executeSearch();
-  });
 }
 
 function renderEmptyState() {
@@ -449,7 +438,6 @@ async function executeSearch() {
   const selectedOpt = el.inputTravelers.selectedOptions[0];
   const adults = selectedOpt?.dataset.adults || '2';
   const currency = state.settings.currency;
-  const demoParam = state.settings.demoMode ? '&demo=true' : '';
 
   renderSkeletons();
   el.resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -462,11 +450,11 @@ async function executeSearch() {
         ? `Round-trip · ${checkin} → ${checkout} · ${el.inputTravelers.value}`
         : `One-way · ${checkin} · ${el.inputTravelers.value}`;
       const returnParam = isRoundTrip ? `&returnDate=${encodeURIComponent(checkout)}` : '';
-      url = `/api/search/flights?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest.iata)}&date=${encodeURIComponent(checkin)}${returnParam}&currency=${encodeURIComponent(currency)}${demoParam}`;
+      url = `/api/search/flights?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest.iata)}&date=${encodeURIComponent(checkin)}${returnParam}&currency=${encodeURIComponent(currency)}`;
     } else {
       el.resultsTitle.textContent = `Hotels in ${dest.city}`;
       el.resultsSubtitle.textContent = `${checkin} to ${checkout} · ${el.inputTravelers.value}`;
-      url = `/api/search/hotels?city=${encodeURIComponent(dest.city)}&checkin=${encodeURIComponent(checkin)}&checkout=${encodeURIComponent(checkout)}&adults=${encodeURIComponent(adults)}&currency=${encodeURIComponent(currency)}${demoParam}`;
+      url = `/api/search/hotels?city=${encodeURIComponent(dest.city)}&checkin=${encodeURIComponent(checkin)}&checkout=${encodeURIComponent(checkout)}&adults=${encodeURIComponent(adults)}&currency=${encodeURIComponent(currency)}`;
     }
 
     const res = await fetch(url);
@@ -480,13 +468,11 @@ async function executeSearch() {
     }
 
     state.results = state.mode === 'flights' ? data.flights || [] : data.hotels || [];
-    state.lastSource = data.source || 'demo';
 
-    el.resultsSourceBadge.textContent =
-      state.lastSource === 'live'
-        ? `Live Scrappa${data.cached ? ' · Cached' : ''}`
-        : 'Demo Mode';
-    el.resultsSourceBadge.classList.toggle('live', state.lastSource === 'live');
+    el.resultsSourceBadge.textContent = data.cached
+      ? 'Live Scrappa · Cached'
+      : 'Live Scrappa';
+    el.resultsSourceBadge.classList.add('live');
 
     renderResults();
   } catch (err) {
@@ -735,7 +721,6 @@ function bindEvents() {
     const rawMarkup = Number(el.settingMarkup.value);
     state.settings.markupPercent =
       Number.isFinite(rawMarkup) && rawMarkup >= 0 && rawMarkup <= 100 ? rawMarkup : 10;
-    state.settings.demoMode = el.settingDemoMode.checked;
 
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state.settings));
     applyLanguage();
