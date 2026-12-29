@@ -579,3 +579,40 @@ export async function getDuffelHotelRates({ searchResultId, hotelId, hotelUrl, c
   detailsCache.set(cacheKey, payload);
   return payload;
 }
+
+const placesCache = new TtlCache(60 * 60 * 1000); // 1 hour
+
+export async function searchDuffelPlaces(query) {
+  const clean = String(query || '').trim().slice(0, 60);
+  if (clean.length < 2) return [];
+
+  const cacheKey = `places:${clean.toLowerCase()}`;
+  const cached = placesCache.get(cacheKey);
+  if (cached) return cached;
+
+  const json = await duffelFetch(`/places/suggestions?query=${encodeURIComponent(clean)}`);
+  const raw = Array.isArray(json?.data) ? json.data : [];
+
+  const seen = new Set();
+  const places = [];
+  for (const item of raw) {
+    const iata = String(item.iata_code || '').trim().toUpperCase();
+    if (!iata || iata.length !== 3 || seen.has(iata)) continue;
+    seen.add(iata);
+    const cityName = item.city_name || item.city?.name || item.name || iata;
+    const countryName = item.country_name || item.iata_country_code || '';
+    const airportName = item.type === 'city' ? `${cityName} (All Airports)` : (item.name || `${cityName} Airport`);
+    places.push({
+      iata,
+      city: cityName,
+      country: countryName,
+      airport: airportName,
+      type: item.type || 'airport',
+    });
+    if (places.length >= 20) break;
+  }
+
+  placesCache.set(cacheKey, places);
+  return places;
+}
+

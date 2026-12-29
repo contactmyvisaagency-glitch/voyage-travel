@@ -15,6 +15,7 @@ import {
   getDuffelOfferDetails,
   searchDuffelFlights,
   searchDuffelHotels,
+  searchDuffelPlaces,
 } from './src/duffel.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -62,6 +63,23 @@ app.get('/api/config', (_req, res) => {
     defaultCurrency,
     defaultMarkup,
   });
+});
+
+app.get('/api/places', async (req, res) => {
+  const query = String(req.query.query || '').trim().slice(0, 60);
+  if (query.length < 2) {
+    return res.json({ places: [] });
+  }
+  try {
+    const places = await searchDuffelPlaces(query);
+    return res.json({ places });
+  } catch (err) {
+    console.error('[Duffel Places Error]', err.message);
+    return res.status(err.status && err.status >= 400 && err.status < 600 ? err.status : 502).json({
+      places: [],
+      error: err.message || 'Unable to search global airports.',
+    });
+  }
 });
 
 app.get('/api/search/flights', async (req, res) => {

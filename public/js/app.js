@@ -313,11 +313,44 @@ function resolveAirportQuery(rawInput, fallback = { city: 'Tangier', iata: 'TNG'
   return { city: value, iata: fallback.iata, country: '' };
 }
 
+const placeSearchTimers = new WeakMap();
+const placeSearchTokens = new WeakMap();
+
+function renderPlacesList(inputEl, dropdownEl, items, hintText = '') {
+  if (items.length === 0 && !hintText) {
+    dropdownEl.classList.add('hidden');
+    inputEl.setAttribute('aria-expanded', 'false');
+    return;
+  }
+
+  const hintHtml = hintText
+    ? `<div class="ac-country" style="padding: 8px 12px;">${escapeHtml(hintText)}</div>`
+    : '';
+
+  dropdownEl.innerHTML =
+    items
+      .map(
+        (a) => `
+      <button type="button" class="autocomplete-item" role="option" data-city="${escapeHtml(a.city)}" data-iata="${escapeHtml(a.iata)}">
+        <div>
+          <div class="ac-city">${escapeHtml(a.city)}${a.country ? ` — ${escapeHtml(a.country)}` : ''}</div>
+          <div class="ac-country">${escapeHtml(a.airport)}</div>
+        </div>
+        <span class="ac-code">${escapeHtml(a.iata)}</span>
+      </button>
+    `
+      )
+      .join('') + hintHtml;
+
+  dropdownEl.classList.remove('hidden');
+  inputEl.setAttribute('aria-expanded', 'true');
+}
+
 function renderAirportDropdown(inputEl, dropdownEl, filterText = '') {
   const q = stripAccents(filterText);
   // Avoid filtering out everything if input already has "City (IATA)" format
   const effectiveQ = /\([A-Za-z]{3}\)$/.test(filterText.trim()) ? '' : q;
-  const matches = AIRPORTS.filter(
+  const localMatches = AIRPORTS.filter(
     (a) =>
       !effectiveQ ||
       stripAccents(a.city).includes(effectiveQ) ||
@@ -326,28 +359,52 @@ function renderAirportDropdown(inputEl, dropdownEl, filterText = '') {
       a.iata.toLowerCase().includes(effectiveQ)
   );
 
-  if (matches.length === 0) {
-    dropdownEl.classList.add('hidden');
-    inputEl.setAttribute('aria-expanded', 'false');
-    return;
-  }
+  renderPlacesList(
+    inputEl,
+    dropdownEl,
+    localMatches,
+    effectiveQ.length >= 2 ? 'Searching global airports...' : 'Type any city or airport worldwide...'
+  );
 
-  dropdownEl.innerHTML = matches
-    .map(
-      (a) => `
-      <button type="button" class="autocomplete-item" role="option" data-city="${escapeHtml(a.city)}" data-iata="${escapeHtml(a.iata)}">
-        <div>
-          <div class="ac-city">${escapeHtml(a.city)} — ${escapeHtml(a.country)}</div>
-          <div class="ac-country">${escapeHtml(a.airport)}</div>
-        </div>
-        <span class="ac-code">${escapeHtml(a.iata)}</span>
-      </button>
-    `
-    )
-    .join('');
+  const prevTimer = placeSearchTimers.get(inputEl);
+  if (prevTimer) clearTimeout(prevTimer);
 
-  dropdownEl.classList.remove('hidden');
-  inputEl.setAttribute('aria-expanded', 'true');
+  if (effectiveQ.length < 2) return;
+
+  const reqToken = (placeSearchTokens.get(inputEl) || 0) + 1;
+  placeSearchTokens.set(inputEl, reqToken);
+
+  const timer = setTimeout(async () => {
+    try {
+      const res = await fetch(`/api/places?query=${encodeURIComponent(filterText.trim())}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (placeSearchTokens.get(inputEl) !== reqToken) return;
+
+      const remote = Array.isArray(data.places) ? data.places : [];
+      const seen = new Set(localMatches.map((m) => m.iata));
+      const merged = [...localMatches];
+      for (const p of remote) {
+        if (p.iata && !seen.has(p.iata)) {
+          seen.add(p.iata);
+          merged.push(p);
+        }
+      }
+
+      renderPlacesList(
+        inputEl,
+        dropdownEl,
+        merged,
+        merged.length === 0 ? 'No matching airports found. Try another city or 3-letter IATA code.' : ''
+      );
+    } catch {
+      if (placeSearchTokens.get(inputEl) === reqToken && localMatches.length > 0) {
+        renderPlacesList(inputEl, dropdownEl, localMatches);
+      }
+    }
+  }, 220);
+
+  placeSearchTimers.set(inputEl, timer);
 }
 
 function renderSkeletons() {
