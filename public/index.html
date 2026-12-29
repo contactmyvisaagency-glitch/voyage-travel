@@ -47,6 +47,20 @@
     </div>
   </header>
 
+  <!-- Sticky Search Summary Bar (shown on scroll when results are active) -->
+  <div class="sticky-search-summary hidden" id="sticky-search-summary">
+    <div class="container sticky-summary-inner">
+      <div class="sticky-summary-info">
+        <span class="sticky-summary-route" id="sticky-summary-route">CMN → CDG</span>
+        <span class="sticky-summary-meta" id="sticky-summary-meta">Dates · 2 Adults</span>
+      </div>
+      <button type="button" class="btn-pill btn-pill-dark btn-pill-sm" id="sticky-modify-btn">
+        <span>Modify Search</span>
+        <span aria-hidden="true">↑</span>
+      </button>
+    </div>
+  </div>
+
   <main id="home">
     <!-- Hero Section + Overlapping Search Bar -->
     <section class="hero-wrapper">
@@ -174,8 +188,8 @@
 
           <div class="field-divider" aria-hidden="true"></div>
 
-          <!-- Travelers -->
-          <div class="search-field">
+          <!-- Travelers & Rooms Stepper -->
+          <div class="search-field search-field-travelers">
             <span class="field-icon" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
@@ -185,13 +199,49 @@
               </svg>
             </span>
             <div class="field-input-wrap">
-              <label for="input-travelers" class="field-label" data-i18n="labelTravelers">Travelers</label>
-              <select id="input-travelers" name="travelers" class="field-control">
-                <option value="1 Adult" data-adults="1">1 Adult</option>
-                <option value="2 Adults" data-adults="2" selected>2 Adults</option>
-                <option value="3 Adults" data-adults="3">3 Adults</option>
-                <option value="2 Adults + Kids" data-adults="2">2 Adults + Kids</option>
-              </select>
+              <label for="travelers-trigger" class="field-label" data-i18n="labelTravelers">Travelers</label>
+              <button type="button" id="travelers-trigger" class="field-control travelers-trigger" aria-expanded="false" aria-controls="travelers-popover">
+                <span id="travelers-summary-text">2 Adults</span>
+              </button>
+              <input type="hidden" id="input-travelers" name="travelers" value="2 Adults" />
+              <div class="travelers-popover hidden" id="travelers-popover" role="dialog" aria-label="Travelers and rooms">
+                <div class="stepper-row">
+                  <div>
+                    <div class="stepper-title">Adults</div>
+                    <div class="stepper-sub">Age 12+</div>
+                  </div>
+                  <div class="stepper-controls">
+                    <button type="button" class="stepper-btn" data-target="adults" data-delta="-1" aria-label="Decrease adults">−</button>
+                    <span class="stepper-val" id="stepper-adults-val">2</span>
+                    <button type="button" class="stepper-btn" data-target="adults" data-delta="1" aria-label="Increase adults">+</button>
+                  </div>
+                </div>
+                <div class="stepper-row">
+                  <div>
+                    <div class="stepper-title">Children</div>
+                    <div class="stepper-sub">Age 2–11</div>
+                  </div>
+                  <div class="stepper-controls">
+                    <button type="button" class="stepper-btn" data-target="children" data-delta="-1" aria-label="Decrease children">−</button>
+                    <span class="stepper-val" id="stepper-children-val">0</span>
+                    <button type="button" class="stepper-btn" data-target="children" data-delta="1" aria-label="Increase children">+</button>
+                  </div>
+                </div>
+                <div class="stepper-row hidden" id="stepper-rooms-row">
+                  <div>
+                    <div class="stepper-title">Rooms</div>
+                    <div class="stepper-sub">Hotel rooms</div>
+                  </div>
+                  <div class="stepper-controls">
+                    <button type="button" class="stepper-btn" data-target="rooms" data-delta="-1" aria-label="Decrease rooms">−</button>
+                    <span class="stepper-val" id="stepper-rooms-val">1</span>
+                    <button type="button" class="stepper-btn" data-target="rooms" data-delta="1" aria-label="Increase rooms">+</button>
+                  </div>
+                </div>
+                <div class="stepper-foot">
+                  <button type="button" class="btn-pill btn-pill-dark btn-pill-sm" id="travelers-done-btn">Done</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -225,6 +275,12 @@
             <button type="button" class="filter-chip hidden" id="filter-direct" aria-pressed="false">Direct Only</button>
             <select class="filter-select hidden" id="filter-airline" aria-label="Filter by airline">
               <option value="all">All Airlines</option>
+            </select>
+            <select class="filter-select hidden" id="filter-time" aria-label="Filter by departure time">
+              <option value="all">Any Time</option>
+              <option value="morning">Morning (05:00–12:00)</option>
+              <option value="afternoon">Afternoon (12:00–18:00)</option>
+              <option value="evening">Evening (18:00–05:00)</option>
             </select>
             <button type="button" class="close-results-btn" id="close-results-btn" aria-label="Hide search results">✕</button>
           </div>

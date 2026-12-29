@@ -8,6 +8,12 @@ const state = {
   sort: 'cheapest', // 'cheapest' | 'fastest' | 'best'
   directOnly: false,
   airlineFilter: 'all',
+  timeFilter: 'all',
+  travelers: {
+    adults: 2,
+    children: 0,
+    rooms: 1,
+  },
   results: [],
   lastQuery: null,
   settings: {
@@ -37,7 +43,20 @@ const el = {
   labelCheckout: document.getElementById('label-checkout'),
   inputCheckout: document.getElementById('input-checkout'),
   inputTravelers: document.getElementById('input-travelers'),
+  travelersTrigger: document.getElementById('travelers-trigger'),
+  travelersSummaryText: document.getElementById('travelers-summary-text'),
+  travelersPopover: document.getElementById('travelers-popover'),
+  stepperRoomsRow: document.getElementById('stepper-rooms-row'),
+  stepperAdultsVal: document.getElementById('stepper-adults-val'),
+  stepperChildrenVal: document.getElementById('stepper-children-val'),
+  stepperRoomsVal: document.getElementById('stepper-rooms-val'),
+  travelersDoneBtn: document.getElementById('travelers-done-btn'),
   searchSubmitLabel: document.getElementById('search-submit-label'),
+
+  stickySearchSummary: document.getElementById('sticky-search-summary'),
+  stickySummaryRoute: document.getElementById('sticky-summary-route'),
+  stickySummaryMeta: document.getElementById('sticky-summary-meta'),
+  stickyModifyBtn: document.getElementById('sticky-modify-btn'),
 
   resultsSection: document.getElementById('results-section'),
   resultsTitle: document.getElementById('results-title'),
@@ -49,6 +68,7 @@ const el = {
   sortBest: document.getElementById('sort-best'),
   filterDirect: document.getElementById('filter-direct'),
   filterAirline: document.getElementById('filter-airline'),
+  filterTime: document.getElementById('filter-time'),
   closeResultsBtn: document.getElementById('close-results-btn'),
 
   heroCtaBtn: document.getElementById('hero-cta-btn'),
@@ -191,6 +211,19 @@ function syncDateVisibility() {
   }
 }
 
+function updateTravelersDisplay() {
+  const { adults, children, rooms } = state.travelers;
+  const parts = [`${adults} Adult${adults > 1 ? 's' : ''}`];
+  if (children > 0) parts.push(`${children} Child${children > 1 ? 'ren' : ''}`);
+  if (state.mode === 'hotels') parts.push(`${rooms} Room${rooms > 1 ? 's' : ''}`);
+  const label = parts.join(', ');
+  if (el.travelersSummaryText) el.travelersSummaryText.textContent = label;
+  if (el.inputTravelers) el.inputTravelers.value = label;
+  if (el.stepperAdultsVal) el.stepperAdultsVal.textContent = String(adults);
+  if (el.stepperChildrenVal) el.stepperChildrenVal.textContent = String(children);
+  if (el.stepperRoomsVal) el.stepperRoomsVal.textContent = String(rooms);
+}
+
 function setMode(mode) {
   state.mode = mode;
   const isFlights = mode === 'flights';
@@ -206,7 +239,10 @@ function setMode(mode) {
   el.sortFastest?.classList.toggle('hidden', !isFlights);
   el.filterDirect?.classList.toggle('hidden', !isFlights);
   el.filterAirline?.classList.toggle('hidden', !isFlights);
+  el.filterTime?.classList.toggle('hidden', !isFlights);
+  el.stepperRoomsRow?.classList.toggle('hidden', isFlights);
 
+  updateTravelersDisplay();
   syncDateVisibility();
 
   const dict = I18N.en;
@@ -349,6 +385,16 @@ function getSortedResults() {
     }
     if (state.airlineFilter && state.airlineFilter !== 'all') {
       items = items.filter((f) => f.airline === state.airlineFilter);
+    }
+    if (state.timeFilter && state.timeFilter !== 'all') {
+      items = items.filter((f) => {
+        const hour = Number.parseInt(String(f.departureTime || '12:00').split(':')[0], 10);
+        if (Number.isNaN(hour)) return true;
+        if (state.timeFilter === 'morning') return hour >= 5 && hour < 12;
+        if (state.timeFilter === 'afternoon') return hour >= 12 && hour < 18;
+        if (state.timeFilter === 'evening') return hour >= 18 || hour < 5;
+        return true;
+      });
     }
     if (state.sort === 'cheapest') {
       return items.sort((a, b) => a.basePrice - b.basePrice);
@@ -712,6 +758,10 @@ async function openHotelDetailsModal(hotel) {
 
     let onlyBreakfast = false;
     let onlyFreeCancel = false;
+    const photos = Array.isArray(hotel.photos) && hotel.photos.length > 0 ? hotel.photos : [hotel.image];
+    let photoIdx = 0;
+    const minPrice = Math.min(...rooms.map((r) => Number(r.price) || Infinity));
+    const amenities = Array.isArray(hotel.amenities) ? hotel.amenities.slice(0, 6) : [];
 
     const renderRoomsList = () => {
       const filtered = rooms.filter((r) => {
@@ -722,6 +772,23 @@ async function openHotelDetailsModal(hotel) {
         return true;
       });
 
+      const galleryHtml = `
+        <div class="hotel-modal-gallery">
+          <img src="${escapeHtml(photos[photoIdx])}" alt="${escapeHtml(hotel.name)}" class="gallery-img" id="hotel-gallery-img" />
+          ${photos.length > 1 ? `
+            <button type="button" class="gallery-nav-btn prev" id="gallery-prev-btn" aria-label="Previous photo">‹</button>
+            <button type="button" class="gallery-nav-btn next" id="gallery-next-btn" aria-label="Next photo">›</button>
+            <span class="gallery-counter" id="gallery-counter">${photoIdx + 1} / ${photos.length}</span>
+          ` : ''}
+        </div>
+      `;
+
+      const amenitiesHtml = amenities.length > 0 ? `
+        <div class="hotel-amenities-row">
+          ${amenities.map((am) => `<span class="amenity-pill">${escapeHtml(am)}</span>`).join('')}
+        </div>
+      ` : '';
+
       const listHtml = filtered.length === 0
         ? '<p>No rooms match the selected filters. Try clearing a filter above.</p>'
         : filtered
@@ -730,10 +797,12 @@ async function openHotelDetailsModal(hotel) {
               const madEquiv = formatMadEquiv(finalAmount, room.currency);
               const hasB = room.hasBreakfast ?? /breakfast|half board|full board|all inclusive/i.test(room.mealPlan || '');
               const hasC = room.freeCancellation ?? /free cancel/i.test(room.cancellation || '');
+              const isBest = Number(room.price) === minPrice;
               const waMsg = `Hello Wijhati! I'd like to book "${room.name}" at ${hotel.name} (${hotel.checkin} → ${hotel.checkout}) — ${room.mealPlan}, ${room.cancellation} at ${formatted}.`;
               return `
                 <div class="detail-option-row">
                   <div>
+                    ${isBest ? '<span class="best-rate-badge">Best Available Rate</span>' : ''}
                     <div class="detail-option-title">${escapeHtml(room.name)}</div>
                     <div class="hotel-meta-badges">
                       <span class="detail-badge ${hasB ? 'ok' : ''}">${escapeHtml(room.mealPlan)}</span>
@@ -753,6 +822,8 @@ async function openHotelDetailsModal(hotel) {
             .join('');
 
       el.modalBody.innerHTML = `
+        ${galleryHtml}
+        ${amenitiesHtml}
         <div class="room-filter-bar">
           <button type="button" class="filter-chip ${!onlyBreakfast && !onlyFreeCancel ? 'active' : ''}" id="room-filter-all">All Rooms (${rooms.length})</button>
           <button type="button" class="filter-chip ${onlyBreakfast ? 'active' : ''}" id="room-filter-breakfast">Breakfast Included</button>
@@ -761,6 +832,14 @@ async function openHotelDetailsModal(hotel) {
         ${listHtml}
       `;
 
+      document.getElementById('gallery-prev-btn')?.addEventListener('click', () => {
+        photoIdx = (photoIdx - 1 + photos.length) % photos.length;
+        renderRoomsList();
+      });
+      document.getElementById('gallery-next-btn')?.addEventListener('click', () => {
+        photoIdx = (photoIdx + 1) % photos.length;
+        renderRoomsList();
+      });
       document.getElementById('room-filter-all')?.addEventListener('click', () => {
         onlyBreakfast = false;
         onlyFreeCancel = false;
@@ -789,10 +868,11 @@ async function executeSearch() {
   const checkin = el.inputCheckin.value || formatDateOffset(14);
   const checkout = el.inputCheckout.value || formatDateOffset(17);
   const isRoundTrip = state.mode === 'flights' && state.tripType === 'roundtrip';
-  const selectedOpt = el.inputTravelers.selectedOptions[0];
-  const adults = selectedOpt?.dataset.adults || '2';
+  const { adults, children, rooms } = state.travelers;
   const currency = state.settings.currency;
 
+  el.travelersPopover?.classList.add('hidden');
+  el.travelersTrigger?.setAttribute('aria-expanded', 'false');
   renderSkeletons();
   el.resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
@@ -803,12 +883,18 @@ async function executeSearch() {
       el.resultsSubtitle.textContent = isRoundTrip
         ? `Round-trip · ${checkin} → ${checkout} · ${el.inputTravelers.value}`
         : `One-way · ${checkin} · ${el.inputTravelers.value}`;
+      if (el.stickySummaryRoute) el.stickySummaryRoute.textContent = `${origin} → ${dest.iata}`;
+      if (el.stickySummaryMeta) {
+        el.stickySummaryMeta.textContent = `${isRoundTrip ? `${checkin} → ${checkout}` : checkin} · ${el.inputTravelers.value}`;
+      }
       const returnParam = isRoundTrip ? `&returnDate=${encodeURIComponent(checkout)}` : '';
-      url = `/api/search/flights?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest.iata)}&date=${encodeURIComponent(checkin)}${returnParam}&adults=${encodeURIComponent(adults)}&currency=${encodeURIComponent(currency)}`;
+      url = `/api/search/flights?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest.iata)}&date=${encodeURIComponent(checkin)}${returnParam}&adults=${encodeURIComponent(adults)}&children=${encodeURIComponent(children)}&currency=${encodeURIComponent(currency)}`;
     } else {
       el.resultsTitle.textContent = `Hotels in ${dest.city}`;
       el.resultsSubtitle.textContent = `${checkin} to ${checkout} · ${el.inputTravelers.value}`;
-      url = `/api/search/hotels?city=${encodeURIComponent(dest.city)}&checkin=${encodeURIComponent(checkin)}&checkout=${encodeURIComponent(checkout)}&adults=${encodeURIComponent(adults)}&currency=${encodeURIComponent(currency)}`;
+      if (el.stickySummaryRoute) el.stickySummaryRoute.textContent = `Hotels in ${dest.city}`;
+      if (el.stickySummaryMeta) el.stickySummaryMeta.textContent = `${checkin} → ${checkout} · ${el.inputTravelers.value}`;
+      url = `/api/search/hotels?city=${encodeURIComponent(dest.city)}&checkin=${encodeURIComponent(checkin)}&checkout=${encodeURIComponent(checkout)}&adults=${encodeURIComponent(adults)}&children=${encodeURIComponent(children)}&rooms=${encodeURIComponent(rooms)}&currency=${encodeURIComponent(currency)}`;
     }
 
     const res = await fetch(url);
@@ -827,11 +913,15 @@ async function executeSearch() {
       const airlines = Array.from(new Set(state.results.map((f) => f.airline).filter(Boolean))).sort();
       el.filterAirline.innerHTML = `<option value="all">All Airlines</option>${airlines.map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('')}`;
       state.airlineFilter = 'all';
+      state.timeFilter = 'all';
+      if (el.filterTime) el.filterTime.value = 'all';
       el.filterAirline.classList.remove('hidden');
+      el.filterTime?.classList.remove('hidden');
       el.filterDirect?.classList.remove('hidden');
       el.sortFastest?.classList.remove('hidden');
     } else {
       el.filterAirline?.classList.add('hidden');
+      el.filterTime?.classList.add('hidden');
       el.filterDirect?.classList.add('hidden');
       el.sortFastest?.classList.add('hidden');
     }
@@ -942,13 +1032,46 @@ function openAllArticlesModal() {
 }
 
 function bindEvents() {
-  // Frosted header on scroll
+  // Frosted header & sticky search summary on scroll
   const siteHeader = document.getElementById('site-header');
   const syncHeaderScroll = () => {
     siteHeader?.classList.toggle('scrolled', window.scrollY > 24);
+    const showSticky = !el.resultsSection.classList.contains('hidden') && window.scrollY > 460;
+    el.stickySearchSummary?.classList.toggle('hidden', !showSticky);
   };
   window.addEventListener('scroll', syncHeaderScroll, { passive: true });
   syncHeaderScroll();
+
+  el.stickyModifyBtn?.addEventListener('click', () => {
+    document.getElementById('search-dock')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+
+  // Travelers & Rooms Stepper Popover
+  el.travelersTrigger?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isHidden = el.travelersPopover.classList.toggle('hidden');
+    el.travelersTrigger.setAttribute('aria-expanded', String(!isHidden));
+  });
+
+  el.travelersPopover?.querySelectorAll('.stepper-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.target;
+      const delta = Number.parseInt(btn.dataset.delta || '0', 10);
+      if (target === 'adults') {
+        state.travelers.adults = Math.min(9, Math.max(1, state.travelers.adults + delta));
+      } else if (target === 'children') {
+        state.travelers.children = Math.min(6, Math.max(0, state.travelers.children + delta));
+      } else if (target === 'rooms') {
+        state.travelers.rooms = Math.min(5, Math.max(1, state.travelers.rooms + delta));
+      }
+      updateTravelersDisplay();
+    });
+  });
+
+  el.travelersDoneBtn?.addEventListener('click', () => {
+    el.travelersPopover?.classList.add('hidden');
+    el.travelersTrigger?.setAttribute('aria-expanded', 'false');
+  });
 
   // Default dates
   el.inputCheckin.value = formatDateOffset(14);
@@ -1000,6 +1123,10 @@ function bindEvents() {
       el.destSuggestions.classList.add('hidden');
       el.inputDestination.setAttribute('aria-expanded', 'false');
     }
+    if (!e.target.closest('.search-field-travelers')) {
+      el.travelersPopover?.classList.add('hidden');
+      el.travelersTrigger?.setAttribute('aria-expanded', 'false');
+    }
   });
 
   // Swap origin & destination
@@ -1034,8 +1161,14 @@ function bindEvents() {
     renderResults();
   });
 
+  el.filterTime?.addEventListener('change', () => {
+    state.timeFilter = el.filterTime.value;
+    renderResults();
+  });
+
   el.closeResultsBtn.addEventListener('click', () => {
     el.resultsSection.classList.add('hidden');
+    el.stickySearchSummary?.classList.add('hidden');
   });
 
   // Hero & Header search triggers

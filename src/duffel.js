@@ -17,6 +17,18 @@ const flightCache = new TtlCache(CACHE_TTL_MS);
 const hotelCache = new TtlCache(CACHE_TTL_MS);
 const detailsCache = new TtlCache(CACHE_TTL_MS);
 
+function sanitizeChildren(val) {
+  const n = Number.parseInt(val, 10);
+  if (Number.isNaN(n) || n < 0) return 0;
+  return Math.min(n, 6);
+}
+
+function sanitizeRooms(val) {
+  const n = Number.parseInt(val, 10);
+  if (Number.isNaN(n) || n < 1) return 1;
+  return Math.min(n, 5);
+}
+
 const CITY_COORDS = {
   paris: { latitude: 48.8566, longitude: 2.3522 },
   santorini: { latitude: 36.3932, longitude: 25.4615 },
@@ -92,6 +104,10 @@ function parseIsoDurationMinutes(iso) {
   return days * 24 * 60 + hours * 60 + mins || 180;
 }
 
+function isDuffelTestAirline(name, code) {
+  return /duffel/i.test(String(name || '')) || String(code || '').trim().toUpperCase() === 'ZZ';
+}
+
 function extractFareOption(offer, origin, destination, date, returnDate) {
   const slices = Array.isArray(offer.slices) ? offer.slices : [];
   const outSlice = slices[0] || {};
@@ -102,6 +118,17 @@ function extractFareOption(offer, origin, destination, date, returnDate) {
   const carrierCode = firstSeg.marketing_carrier?.iata_code || offer.owner?.iata_code || '';
   const flightNum = firstSeg.marketing_carrier_flight_number || '';
   const flightNumber = `${carrierCode} ${flightNum}`.trim() || offer.id;
+
+  const rawOwner = offer.owner?.name || '';
+  const rawMarketing = firstSeg.marketing_carrier?.name || '';
+  const rawOperating = firstSeg.operating_carrier?.name || '';
+  const airline =
+    (!isDuffelTestAirline(rawOwner, offer.owner?.iata_code) && rawOwner) ||
+    (!isDuffelTestAirline(rawMarketing, firstSeg.marketing_carrier?.iata_code) && rawMarketing) ||
+    (!isDuffelTestAirline(rawOperating, firstSeg.operating_carrier?.iata_code) && rawOperating) ||
+    rawOwner ||
+    rawMarketing ||
+    'Airline';
 
   const departureTime = firstSeg.departing_at ? firstSeg.departing_at.slice(11, 16) : '09:00';
   const arrivalTime = lastSeg.arriving_at ? lastSeg.arriving_at.slice(11, 16) : '12:00';
@@ -143,7 +170,8 @@ function extractFareOption(offer, origin, destination, date, returnDate) {
   return {
     id: offer.id,
     offerId: offer.id,
-    airline: offer.owner?.name || firstSeg.marketing_carrier?.name || 'Airline',
+    airline,
+    carrierCode,
     flightNumber,
     origin: firstSeg.origin?.iata_code || origin,
     destination: lastSeg.destination?.iata_code || destination,
@@ -170,6 +198,7 @@ function extractFareOption(offer, origin, destination, date, returnDate) {
 function groupOffersIntoFlights(offers, origin, destination, date, returnDate) {
   const normalized = offers
     .map((o) => extractFareOption(o, origin, destination, date, returnDate))
+    .filter((item) => !isDuffelTestAirline(item.airline, item.carrierCode))
     .sort((a, b) => a.basePrice - b.basePrice);
 
   const groups = new Map();
@@ -215,14 +244,15 @@ function groupOffersIntoFlights(offers, origin, destination, date, returnDate) {
     .map(({ _seenFares, ...flight }) => flight);
 }
 
-export async function searchDuffelFlights({ origin, destination, date, returnDate = null, adults = 1 }) {
+export async function searchDuffelFlights({ origin, destination, date, returnDate = null, adults = 1, children = 0 }) {
   const cleanOrigin = sanitizeIata(origin, 'CMN');
   const cleanDest = sanitizeIata(destination, 'CDG');
   const cleanDate = sanitizeDate(date);
   const cleanReturn = returnDate ? sanitizeDate(returnDate) : null;
   const cleanAdults = sanitizeAdults(adults);
+  const cleanChildren = sanitizeChildren(children);
 
-  const cacheKey = `duffel-fl-v2:${cleanOrigin}:${cleanDest}:${cleanDate}:${cleanReturn || 'oneway'}:${cleanAdults}`;
+  const cacheKey = `duffel-fl-v4:${cleanOrigin}:${cleanDest}:${cleanDate}:${cleanReturn || 'oneway'}:${cleanAdults}:${cleanChildren}`;
   const cached = flightCache.get(cacheKey);
   if (cached) return { ...cached, cached: true };
 
@@ -233,7 +263,10 @@ export async function searchDuffelFlights({ origin, destination, date, returnDat
     slices.push({ origin: cleanDest, destination: cleanOrigin, departure_date: cleanReturn });
   }
 
-  const passengers = Array.from({ length: cleanAdults }, () => ({ type: 'adult' }));
+  const passengers = [
+    ...Array.from({ length: cleanAdults }, () => ({ type: 'adult' })),
+    ...Array.from({ length: cleanChildren }, () => ({ type: 'child' })),
+  ];
 
   const json = await duffelFetch('/air/offer_requests?return_offers=true', {
     method: 'POST',
@@ -251,7 +284,7 @@ export async function searchDuffelFlights({ origin, destination, date, returnDat
   const payload = {
     source: 'duffel',
     cached: false,
-    query: { origin: cleanOrigin, destination: cleanDest, date: cleanDate, returnDate: cleanReturn, adults: cleanAdults },
+    query: { origin: cleanOrigin, destination: cleanDest, date: cleanDate, returnDate: cleanReturn, adults: cleanAdults, children: cleanChildren },
     flights,
   };
   flightCache.set(cacheKey, payload);
@@ -303,7 +336,11 @@ export async function getDuffelOfferDetails({ offerId }) {
         departureTime: seg.departing_at ? seg.departing_at.slice(11, 16) : '',
         arrivalTime: seg.arriving_at ? seg.arriving_at.slice(11, 16) : '',
         flightNumber: `${seg.marketing_carrier?.iata_code || ''} ${seg.marketing_carrier_flight_number || ''}`.trim(),
-        airline: seg.marketing_carrier?.name || offer.owner?.name || '',
+        airline:
+          (!isDuffelTestAirline(seg.marketing_carrier?.name, seg.marketing_carrier?.iata_code) && seg.marketing_carrier?.name) ||
+          (!isDuffelTestAirline(seg.operating_carrier?.name, seg.operating_carrier?.iata_code) && seg.operating_carrier?.name) ||
+          (!isDuffelTestAirline(offer.owner?.name, offer.owner?.iata_code) && offer.owner?.name) ||
+          'Airline',
         durationMinutes: parseIsoDurationMinutes(seg.duration),
         layoverMinutes,
         layoverAirport: seg.destination?.iata_code || '',
@@ -328,10 +365,15 @@ export async function getDuffelOfferDetails({ offerId }) {
   const baseAmount = Math.round(Number(offer.base_amount || 0));
   const taxAmount = Math.round(Number(offer.tax_amount || (totalAmount > baseAmount && baseAmount > 0 ? totalAmount - baseAmount : 0)));
 
+  const detailProvider =
+    (!isDuffelTestAirline(offer.owner?.name, offer.owner?.iata_code) && offer.owner?.name) ||
+    (!isDuffelTestAirline(firstSeg.marketing_carrier?.name, firstSeg.marketing_carrier?.iata_code) && firstSeg.marketing_carrier?.name) ||
+    'Airline Direct';
+
   const options = [
     {
       id: offer.id,
-      provider: offer.owner?.name || 'Airline Direct',
+      provider: detailProvider,
       cabin: firstSeg.passengers?.[0]?.cabin_class_marketing_name || 'Economy',
       baggage: baggageSummary,
       cabinBags: carryOn ? carryOn.quantity : 1,
@@ -358,16 +400,19 @@ function calcNights(checkin, checkout) {
   return Math.max(1, Math.round((end - start) / (1000 * 60 * 60 * 24)));
 }
 
-export async function searchDuffelHotels({ city, checkin, checkout, adults = 2, currency = 'EUR' }) {
+export async function searchDuffelHotels({ city, checkin, checkout, adults = 2, children = 0, rooms = 1, currency = 'EUR' }) {
   const effectiveCheckout = checkout || addDaysIso(checkin, 3);
-  const cacheKey = `duffel-ht:${city.toLowerCase()}:${checkin}:${effectiveCheckout}:${adults}:${currency}`;
+  const cleanAdults = sanitizeAdults(adults);
+  const cleanChildren = sanitizeChildren(children);
+  const cleanRooms = sanitizeRooms(rooms);
+  const cacheKey = `duffel-ht-v2:${city.toLowerCase()}:${checkin}:${effectiveCheckout}:${cleanAdults}:${cleanChildren}:${cleanRooms}:${currency}`;
   const cached = hotelCache.get(cacheKey);
   if (cached) return { ...cached, cached: true };
 
   const coords = CITY_COORDS[city.trim().toLowerCase()];
   if (!coords) {
     if (process.env.SCRAPPA_API_KEY?.trim()) {
-      return searchHotelsScrappa({ city, checkin, checkout: effectiveCheckout, adults, currency });
+      return searchHotelsScrappa({ city, checkin, checkout: effectiveCheckout, adults: cleanAdults, currency });
     }
     const err = new Error(`Coordinates not mapped for "${city}". Try Paris, Santorini, Dubai, Istanbul, Madrid, Marrakech, Casablanca, London, or Rome.`);
     err.status = 400;
@@ -375,7 +420,10 @@ export async function searchDuffelHotels({ city, checkin, checkout, adults = 2, 
   }
 
   try {
-    const guests = Array.from({ length: sanitizeAdults(adults) }, () => ({ type: 'adult' }));
+    const guests = [
+      ...Array.from({ length: cleanAdults }, () => ({ type: 'adult' })),
+      ...Array.from({ length: cleanChildren }, () => ({ type: 'child', age: 8 })),
+    ];
     const json = await duffelFetch('/stays/search', {
       method: 'POST',
       body: {
@@ -387,7 +435,7 @@ export async function searchDuffelHotels({ city, checkin, checkout, adults = 2, 
           check_in_date: checkin,
           check_out_date: effectiveCheckout,
           guests,
-          rooms: 1,
+          rooms: cleanRooms,
         },
       },
     });
@@ -398,7 +446,16 @@ export async function searchDuffelHotels({ city, checkin, checkout, adults = 2, 
       const acc = item.accommodation || {};
       const total = Math.round(Number(item.cheapest_rate_total_amount || 0));
       const perNight = Math.round(total / nights);
-      const photo = acc.photos?.[0]?.url || '/assets/images/blog-europe.jpg';
+      const photos = Array.isArray(acc.photos)
+        ? acc.photos.slice(0, 8).map((p) => p?.url).filter(Boolean)
+        : [];
+      const photo = photos[0] || '/assets/images/blog-europe.jpg';
+      const amenities = Array.isArray(acc.amenities)
+        ? acc.amenities
+            .slice(0, 8)
+            .map((a) => (typeof a === 'string' ? a : a?.description || a?.type || ''))
+            .filter(Boolean)
+        : [];
       const address = acc.location?.address?.line_one || acc.location?.address?.city_name || city;
       return {
         id: item.id,
@@ -409,13 +466,17 @@ export async function searchDuffelHotels({ city, checkin, checkout, adults = 2, 
         checkin,
         checkout: effectiveCheckout,
         nights,
-        adults,
+        adults: cleanAdults,
+        children: cleanChildren,
+        rooms: cleanRooms,
         rating: Number(acc.review_score || acc.rating || 8.5),
         reviews: Number(acc.ratings_count || 100),
         basePricePerNight: perNight,
         baseTotalPrice: total,
         currency: sanitizeCurrency(item.cheapest_rate_currency, currency),
         image: photo,
+        photos: photos.length > 0 ? photos : [photo],
+        amenities,
         hotelUrl: '',
       };
     });
@@ -423,7 +484,7 @@ export async function searchDuffelHotels({ city, checkin, checkout, adults = 2, 
     const payload = {
       source: 'duffel',
       cached: false,
-      query: { city, checkin, checkout: effectiveCheckout, adults, currency },
+      query: { city, checkin, checkout: effectiveCheckout, adults: cleanAdults, children: cleanChildren, rooms: cleanRooms, currency },
       hotels,
     };
     hotelCache.set(cacheKey, payload);
@@ -431,7 +492,7 @@ export async function searchDuffelHotels({ city, checkin, checkout, adults = 2, 
   } catch (err) {
     // If Duffel Stays isn't enabled on the user's Duffel account, fall back to Scrappa if configured
     if (process.env.SCRAPPA_API_KEY?.trim()) {
-      return searchHotelsScrappa({ city, checkin, checkout: effectiveCheckout, adults, currency });
+      return searchHotelsScrappa({ city, checkin, checkout: effectiveCheckout, adults: cleanAdults, currency });
     }
     throw err;
   }

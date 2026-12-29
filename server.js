@@ -70,6 +70,7 @@ app.get('/api/search/flights', async (req, res) => {
   const date = sanitizeDate(req.query.date);
   const returnDate = req.query.returnDate ? sanitizeDate(req.query.returnDate) : null;
   const adults = sanitizeAdults(req.query.adults || '1');
+  const children = Math.min(Math.max(Number.parseInt(req.query.children || '0', 10) || 0, 0), 6);
 
   if (!origin || !destination) {
     return res.status(400).json({
@@ -83,7 +84,7 @@ app.get('/api/search/flights', async (req, res) => {
   }
 
   try {
-    const data = await searchDuffelFlights({ origin, destination, date, returnDate, adults });
+    const data = await searchDuffelFlights({ origin, destination, date, returnDate, adults, children });
     return res.json(data);
   } catch (err) {
     if (err.name === 'AbortError') {
@@ -101,6 +102,8 @@ app.get('/api/search/hotels', async (req, res) => {
   const checkin = sanitizeDate(req.query.checkin);
   const requestedCheckout = req.query.checkout ? sanitizeDate(req.query.checkout) : null;
   const adults = sanitizeAdults(req.query.adults);
+  const children = Math.min(Math.max(Number.parseInt(req.query.children || '0', 10) || 0, 0), 6);
+  const rooms = Math.min(Math.max(Number.parseInt(req.query.rooms || '1', 10) || 1, 1), 5);
   const currency = sanitizeCurrency(req.query.currency, process.env.DEFAULT_CURRENCY || 'EUR');
 
   if (!city) {
@@ -120,7 +123,7 @@ app.get('/api/search/hotels', async (req, res) => {
       : addDaysIso(checkin, 3);
 
   try {
-    const data = await searchDuffelHotels({ city, checkin, checkout, adults, currency });
+    const data = await searchDuffelHotels({ city, checkin, checkout, adults, children, rooms, currency });
     return res.json(data);
   } catch (err) {
     if (err.name === 'AbortError') {
