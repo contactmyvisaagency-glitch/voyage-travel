@@ -158,6 +158,33 @@ function extractFareOption(offer, origin, destination, date, returnDate) {
   const baggages = Array.isArray(pax.baggages) ? pax.baggages : [];
   const carryOn = baggages.find((b) => b.type === 'carry_on');
   const checked = baggages.find((b) => b.type === 'checked');
+  const cabinBags = carryOn ? Number(carryOn.quantity || 0) : 1;
+  const checkedBags = checked ? Number(checked.quantity || 0) : 0;
+
+  const availableServices = Array.isArray(offer.available_services) ? offer.available_services : [];
+  const baggageServices = availableServices
+    .filter((s) => s.type === 'baggage' && Number(s.total_amount) > 0)
+    .slice(0, 3)
+    .map((s) => ({
+      id: s.id,
+      weightKg: s.metadata?.maximum_weight_kg || 23,
+      type: s.metadata?.type || 'checked',
+      price: Math.round(Number(s.total_amount)),
+      currency: sanitizeCurrency(s.total_currency, offer.total_currency || 'EUR'),
+      live: true,
+    }));
+
+  const layoverAirport = stops > 0 && outSegments.length > 1
+    ? outSegments[0].destination?.iata_code || ''
+    : '';
+  let layoverMinutes = 0;
+  if (stops > 0 && outSegments[0]?.arriving_at && outSegments[1]?.departing_at) {
+    const arr = new Date(outSegments[0].arriving_at).getTime();
+    const dep = new Date(outSegments[1].departing_at).getTime();
+    if (!Number.isNaN(arr) && !Number.isNaN(dep) && dep > arr) {
+      layoverMinutes = Math.round((dep - arr) / 60000);
+    }
+  }
 
   const fareName =
     outSlice.fare_brand_name ||
@@ -174,7 +201,12 @@ function extractFareOption(offer, origin, destination, date, returnDate) {
     carrierCode,
     flightNumber,
     origin: firstSeg.origin?.iata_code || origin,
+    originCity: firstSeg.origin?.city_name || '',
     destination: lastSeg.destination?.iata_code || destination,
+    destinationCity: lastSeg.destination?.city_name || '',
+    aircraft: firstSeg.aircraft?.name || '',
+    layoverAirport,
+    layoverMinutes,
     departureDate: date,
     returnDate: returnDate || null,
     returnInfo,
@@ -187,8 +219,11 @@ function extractFareOption(offer, origin, destination, date, returnDate) {
     basePrice: price,
     currency,
     fareName,
-    cabinBags: carryOn ? carryOn.quantity : 1,
-    checkedBags: checked ? checked.quantity : 0,
+    cabinBags,
+    checkedBags,
+    cabinBagSpec: carryOn?.maximum_weight_kg ? `${carryOn.maximum_weight_kg} kg` : '8 kg · 55×40×20 cm',
+    checkedBagSpec: checked?.maximum_weight_kg ? `${checked.maximum_weight_kg} kg` : '23 kg · 158 cm',
+    extraBagOptions: baggageServices,
     refundable: Boolean(offer.conditions?.refund_before_departure?.allowed),
     changeable: Boolean(offer.conditions?.change_before_departure?.allowed),
     liveMode: Boolean(offer.live_mode),
@@ -233,6 +268,9 @@ function groupOffersIntoFlights(offers, origin, destination, date, returnDate) {
         currency: item.currency,
         cabinBags: item.cabinBags,
         checkedBags: item.checkedBags,
+        cabinBagSpec: item.cabinBagSpec,
+        checkedBagSpec: item.checkedBagSpec,
+        extraBagOptions: item.extraBagOptions,
         refundable: item.refundable,
         changeable: item.changeable,
       });
@@ -252,7 +290,7 @@ export async function searchDuffelFlights({ origin, destination, date, returnDat
   const cleanAdults = sanitizeAdults(adults);
   const cleanChildren = sanitizeChildren(children);
 
-  const cacheKey = `duffel-fl-v4:${cleanOrigin}:${cleanDest}:${cleanDate}:${cleanReturn || 'oneway'}:${cleanAdults}:${cleanChildren}`;
+  const cacheKey = `duffel-fl-v5:${cleanOrigin}:${cleanDest}:${cleanDate}:${cleanReturn || 'oneway'}:${cleanAdults}:${cleanChildren}`;
   const cached = flightCache.get(cacheKey);
   if (cached) return { ...cached, cached: true };
 
@@ -301,7 +339,7 @@ export async function getDuffelOfferDetails({ offerId }) {
   const cached = detailsCache.get(cacheKey);
   if (cached) return { ...cached, cached: true };
 
-  const json = await duffelFetch(`/air/offers/${encodeURIComponent(offerId)}`);
+  const json = await duffelFetch(`/air/offers/${encodeURIComponent(offerId)}?return_available_services=true`);
   const offer = json?.data || {};
   const slices = Array.isArray(offer.slices) ? offer.slices : [];
   const firstSeg = slices[0]?.segments?.[0] || {};

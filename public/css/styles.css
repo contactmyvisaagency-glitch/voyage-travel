@@ -1305,6 +1305,81 @@ input[type="date"].field-control::-webkit-calendar-picker-indicator {
   color: var(--ink-muted);
 }
 
+.flight-baggage-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bag-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  color: var(--ink-secondary);
+}
+
+.bag-pill.included {
+  background: #E7F6EC;
+  border-color: #C7EBD3;
+  color: #16793C;
+}
+
+.bag-pill.none {
+  background: #F4F2EE;
+  border-color: #E8E5DF;
+  color: var(--ink-muted);
+}
+
+.extra-bag-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #FAF9F7;
+  border: 1px dashed var(--border-hairline);
+}
+
+.extra-bag-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.extra-bag-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.extra-bag-chip {
+  border: 1px solid var(--border-hairline);
+  background: #FFFFFF;
+  color: var(--ink-secondary);
+  border-radius: 9999px;
+  padding: 4px 10px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.extra-bag-chip:hover {
+  border-color: var(--ink-primary);
+  color: var(--ink-primary);
+}
+
+.extra-bag-chip.active {
+  background: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: #FFFFFF;
+}
+
 .result-card-footer {
   display: flex;
   align-items: center;
