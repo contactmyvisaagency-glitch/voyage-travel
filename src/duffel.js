@@ -92,7 +92,7 @@ function parseIsoDurationMinutes(iso) {
   return days * 24 * 60 + hours * 60 + mins || 180;
 }
 
-function normalizeDuffelOffer(offer, origin, destination, date, returnDate) {
+function extractFareOption(offer, origin, destination, date, returnDate) {
   const slices = Array.isArray(offer.slices) ? offer.slices : [];
   const outSlice = slices[0] || {};
   const outSegments = Array.isArray(outSlice.segments) ? outSlice.segments : [];
@@ -127,6 +127,19 @@ function normalizeDuffelOffer(offer, origin, destination, date, returnDate) {
     };
   }
 
+  const pax = firstSeg.passengers?.[0] || {};
+  const baggages = Array.isArray(pax.baggages) ? pax.baggages : [];
+  const carryOn = baggages.find((b) => b.type === 'carry_on');
+  const checked = baggages.find((b) => b.type === 'checked');
+
+  const fareName =
+    outSlice.fare_brand_name ||
+    pax.cabin_class_marketing_name ||
+    (pax.cabin_class ? pax.cabin_class.charAt(0).toUpperCase() + pax.cabin_class.slice(1) : 'Economy');
+
+  const price = Math.round(Number(offer.total_amount || 0));
+  const currency = sanitizeCurrency(offer.total_currency, 'EUR');
+
   return {
     id: offer.id,
     offerId: offer.id,
@@ -143,10 +156,63 @@ function normalizeDuffelOffer(offer, origin, destination, date, returnDate) {
     durationMinutes,
     stops,
     stopLabel: stops === 0 ? 'Direct' : `${stops} Stop${stops > 1 ? 's' : ''}`,
-    basePrice: Math.round(Number(offer.total_amount || 0)),
-    currency: sanitizeCurrency(offer.total_currency, 'EUR'),
+    basePrice: price,
+    currency,
+    fareName,
+    cabinBags: carryOn ? carryOn.quantity : 1,
+    checkedBags: checked ? checked.quantity : 0,
+    refundable: Boolean(offer.conditions?.refund_before_departure?.allowed),
+    changeable: Boolean(offer.conditions?.change_before_departure?.allowed),
     liveMode: Boolean(offer.live_mode),
   };
+}
+
+function groupOffersIntoFlights(offers, origin, destination, date, returnDate) {
+  const normalized = offers
+    .map((o) => extractFareOption(o, origin, destination, date, returnDate))
+    .sort((a, b) => a.basePrice - b.basePrice);
+
+  const groups = new Map();
+
+  for (const item of normalized) {
+    // Group by airline + outbound flight + times + stops so each physical flight appears once
+    const groupKey = [
+      item.airline,
+      item.flightNumber,
+      item.departureTime,
+      item.arrivalTime,
+      item.stops,
+      item.returnInfo ? `${item.returnInfo.flightNumber}-${item.returnInfo.departureTime}` : 'ow',
+    ].join('|');
+
+    if (!groups.has(groupKey)) {
+      groups.set(groupKey, {
+        ...item,
+        fareOptions: [],
+        _seenFares: new Set(),
+      });
+    }
+
+    const group = groups.get(groupKey);
+    const fareDedupeKey = `${item.fareName.toLowerCase()}|${item.basePrice}`;
+    if (!group._seenFares.has(fareDedupeKey) && group.fareOptions.length < 6) {
+      group._seenFares.add(fareDedupeKey);
+      group.fareOptions.push({
+        offerId: item.offerId,
+        fareName: item.fareName,
+        basePrice: item.basePrice,
+        currency: item.currency,
+        cabinBags: item.cabinBags,
+        checkedBags: item.checkedBags,
+        refundable: item.refundable,
+        changeable: item.changeable,
+      });
+    }
+  }
+
+  return Array.from(groups.values())
+    .slice(0, 15)
+    .map(({ _seenFares, ...flight }) => flight);
 }
 
 export async function searchDuffelFlights({ origin, destination, date, returnDate = null, adults = 1 }) {
@@ -156,7 +222,7 @@ export async function searchDuffelFlights({ origin, destination, date, returnDat
   const cleanReturn = returnDate ? sanitizeDate(returnDate) : null;
   const cleanAdults = sanitizeAdults(adults);
 
-  const cacheKey = `duffel-fl:${cleanOrigin}:${cleanDest}:${cleanDate}:${cleanReturn || 'oneway'}:${cleanAdults}`;
+  const cacheKey = `duffel-fl-v2:${cleanOrigin}:${cleanDest}:${cleanDate}:${cleanReturn || 'oneway'}:${cleanAdults}`;
   const cached = flightCache.get(cacheKey);
   if (cached) return { ...cached, cached: true };
 
@@ -175,15 +241,12 @@ export async function searchDuffelFlights({ origin, destination, date, returnDat
       data: {
         slices,
         passengers,
-        cabin_class: 'economy',
       },
     },
   });
 
   const rawOffers = Array.isArray(json?.data?.offers) ? json.data.offers : [];
-  const flights = rawOffers
-    .slice(0, 30)
-    .map((offer) => normalizeDuffelOffer(offer, cleanOrigin, cleanDest, cleanDate, cleanReturn));
+  const flights = groupOffersIntoFlights(rawOffers, cleanOrigin, cleanDest, cleanDate, cleanReturn);
 
   const payload = {
     source: 'duffel',

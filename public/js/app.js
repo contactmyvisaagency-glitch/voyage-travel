@@ -355,19 +355,31 @@ function renderResults() {
   if (state.mode === 'flights') {
     el.resultsGrid.innerHTML = sorted
       .map((flight, idx) => {
-        const { formatted } = formatPrice(flight.basePrice, flight.currency || currency);
+        const fareOptions = Array.isArray(flight.fareOptions) && flight.fareOptions.length > 0
+          ? flight.fareOptions
+          : [{
+              offerId: flight.offerId || flight.id,
+              fareName: flight.fareName || 'Economy',
+              basePrice: flight.basePrice,
+              currency: flight.currency || currency,
+              cabinBags: 1,
+              checkedBags: 0,
+            }];
+        const activeFare = fareOptions[0];
+        const { formatted } = formatPrice(activeFare.basePrice, activeFare.currency || currency);
         const isRoundTrip = Boolean(flight.returnDate);
         const tripLabel = isRoundTrip ? `Round-trip (${flight.departureDate} → ${flight.returnDate})` : `One-way (${flight.departureDate})`;
-        const waMsg = [
+        const buildFlightWa = (fareObj, priceStr) => buildWhatsappUrl([
           `Hello Wijhati! I'd like to book this flight:`,
           `• Trip: ${tripLabel}`,
           `• Route: ${flight.origin} → ${flight.destination}`,
           `• Airline: ${flight.airline} (${flight.flightNumber})`,
+          `• Class / Fare: ${fareObj.fareName}`,
           `• Outbound: ${flight.departureTime} - ${flight.arrivalTime} (${flight.stopLabel})`,
           ...(flight.returnInfo ? [`• Return: ${flight.returnInfo.departureTime} - ${flight.returnInfo.arrivalTime} (${flight.returnInfo.flightNumber})`] : []),
           `• Travelers: ${travelersText}`,
-          `• Displayed Price: ${formatted}`,
-        ].join('\n');
+          `• Displayed Price: ${priceStr}`,
+        ].join('\n'));
 
         const returnHtml = flight.returnInfo ? `
           <div class="flight-route-row flight-return-row">
@@ -386,8 +398,22 @@ function renderResults() {
           </div>
         ` : '';
 
+        const fareChipsHtml = `
+          <div class="fare-chips-wrap" role="group" aria-label="Select fare class">
+            ${fareOptions.map((opt, fIdx) => {
+              const optPrice = formatPrice(opt.basePrice, opt.currency || currency).formatted;
+              return `
+                <button type="button" class="fare-chip ${fIdx === 0 ? 'active' : ''}" data-card-idx="${idx}" data-fare-idx="${fIdx}">
+                  <span>${escapeHtml(opt.fareName)}</span>
+                  <span>· ${escapeHtml(optPrice)}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+
         return `
-          <article class="result-card">
+          <article class="result-card" data-card-idx="${idx}">
             <div class="flight-card-top">
               <div class="airline-info">
                 <span class="airline-name">${escapeHtml(flight.airline)}</span>
@@ -411,15 +437,16 @@ function renderResults() {
               </div>
             </div>
             ${returnHtml}
+            ${fareChipsHtml}
 
             <div class="result-card-footer">
               <div class="price-stack">
-                <span class="price-value">${escapeHtml(formatted)}</span>
-                <span class="price-caption">${isRoundTrip ? 'Round-trip · taxes incl.' : 'Per traveler · taxes incl.'}</span>
+                <span class="price-value card-price-value">${escapeHtml(formatted)}</span>
+                <span class="price-caption card-fare-caption">${escapeHtml(activeFare.fareName)} · ${activeFare.checkedBags > 0 ? `${activeFare.checkedBags}× Checked` : `${activeFare.cabinBags}× Cabin`}</span>
               </div>
               <div class="card-actions-row">
-                <button type="button" class="btn-outline-sm flight-details-btn" data-index="${idx}">Fare &amp; Baggage</button>
-                <a href="${buildWhatsappUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">
+                <button type="button" class="btn-outline-sm flight-details-btn" data-index="${idx}" data-offer-id="${escapeHtml(activeFare.offerId)}">Fare &amp; Baggage</button>
+                <a href="${buildFlightWa(activeFare, formatted)}" target="_blank" rel="noopener noreferrer" class="btn-whatsapp card-wa-link">
                   Book via WhatsApp
                 </a>
               </div>
@@ -429,8 +456,50 @@ function renderResults() {
       })
       .join('');
 
+    el.resultsGrid.querySelectorAll('.fare-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const cardIdx = Number(chip.dataset.cardIdx);
+        const fareIdx = Number(chip.dataset.fareIdx);
+        const flight = sorted[cardIdx];
+        const fareObj = flight?.fareOptions?.[fareIdx];
+        if (!flight || !fareObj) return;
+
+        const card = el.resultsGrid.querySelector(`.result-card[data-card-idx="${cardIdx}"]`);
+        if (!card) return;
+        card.querySelectorAll('.fare-chip').forEach((c) => c.classList.remove('active'));
+        chip.classList.add('active');
+
+        const { formatted } = formatPrice(fareObj.basePrice, fareObj.currency || currency);
+        card.querySelector('.card-price-value').textContent = formatted;
+        card.querySelector('.card-fare-caption').textContent = `${fareObj.fareName} · ${fareObj.checkedBags > 0 ? `${fareObj.checkedBags}× Checked` : `${fareObj.cabinBags}× Cabin`}`;
+        const detailsBtn = card.querySelector('.flight-details-btn');
+        if (detailsBtn) detailsBtn.dataset.offerId = fareObj.offerId;
+
+        const isRoundTrip = Boolean(flight.returnDate);
+        const tripLabel = isRoundTrip ? `Round-trip (${flight.departureDate} → ${flight.returnDate})` : `One-way (${flight.departureDate})`;
+        const waLink = card.querySelector('.card-wa-link');
+        if (waLink) {
+          waLink.href = buildWhatsappUrl([
+            `Hello Wijhati! I'd like to book this flight:`,
+            `• Trip: ${tripLabel}`,
+            `• Route: ${flight.origin} → ${flight.destination}`,
+            `• Airline: ${flight.airline} (${flight.flightNumber})`,
+            `• Class / Fare: ${fareObj.fareName}`,
+            `• Outbound: ${flight.departureTime} - ${flight.arrivalTime} (${flight.stopLabel})`,
+            ...(flight.returnInfo ? [`• Return: ${flight.returnInfo.departureTime} - ${flight.returnInfo.arrivalTime} (${flight.returnInfo.flightNumber})`] : []),
+            `• Travelers: ${travelersText}`,
+            `• Displayed Price: ${formatted}`,
+          ].join('\n'));
+        }
+      });
+    });
+
     el.resultsGrid.querySelectorAll('.flight-details-btn').forEach((btn) => {
-      btn.addEventListener('click', () => openFlightDetailsModal(sorted[Number(btn.dataset.index)]));
+      btn.addEventListener('click', () => {
+        const flight = sorted[Number(btn.dataset.index)];
+        const selectedOfferId = btn.dataset.offerId || flight.offerId || flight.id;
+        openFlightDetailsModal({ ...flight, offerId: selectedOfferId });
+      });
     });
   } else {
     el.resultsGrid.innerHTML = sorted
