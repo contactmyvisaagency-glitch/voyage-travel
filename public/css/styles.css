@@ -1981,6 +1981,30 @@ input[type="date"].field-control::-webkit-calendar-picker-indicator {
   color: var(--ink-primary);
 }
 
+.footer-lock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-muted);
+  opacity: 0.48;
+  cursor: pointer;
+  padding: 0;
+  transition: opacity 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.footer-lock-btn:hover,
+.footer-lock-btn:focus-visible {
+  opacity: 1;
+  color: var(--ink-primary);
+  border-color: var(--border-hairline);
+  outline: none;
+}
+
 /* =========================================================
    Slide-Over Drawer & Modals
 ========================================================= */

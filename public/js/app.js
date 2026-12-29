@@ -77,11 +77,15 @@ const el = {
   viewAllDestBtn: document.getElementById('view-all-dest-btn'),
   viewAllArticlesBtn: document.getElementById('view-all-articles-btn'),
   footerWhatsappBtn: document.getElementById('footer-whatsapp-btn'),
+  footerSettingsLockBtn: document.getElementById('footer-settings-lock-btn'),
 
   menuDrawerBtn: document.getElementById('menu-drawer-btn'),
   closeDrawerBtn: document.getElementById('close-drawer-btn'),
   drawerBackdrop: document.getElementById('drawer-backdrop'),
   settingsDrawer: document.getElementById('settings-drawer'),
+  drawerNavPanel: document.getElementById('drawer-nav-panel'),
+  drawerSettingsPanel: document.getElementById('drawer-settings-panel'),
+  drawerSettingsDivider: document.getElementById('drawer-settings-divider'),
   settingWhatsapp: document.getElementById('setting-whatsapp'),
   settingCurrency: document.getElementById('setting-currency'),
   settingMarkup: document.getElementById('setting-markup'),
@@ -1159,11 +1163,14 @@ async function executeSearch() {
   }
 }
 
-function openDrawer() {
+function openDrawer({ showSettings = false } = {}) {
+  el.drawerNavPanel?.classList.toggle('hidden', showSettings);
+  el.drawerSettingsPanel?.classList.toggle('hidden', !showSettings);
+  el.drawerSettingsDivider?.classList.add('hidden');
   el.drawerBackdrop.classList.remove('hidden');
   el.settingsDrawer.classList.add('open');
   el.settingsDrawer.setAttribute('aria-hidden', 'false');
-  el.menuDrawerBtn.setAttribute('aria-expanded', 'true');
+  el.menuDrawerBtn.setAttribute('aria-expanded', String(!showSettings));
 }
 
 function closeDrawer() {
@@ -1446,7 +1453,8 @@ function bindEvents() {
   });
 
   // Drawer Controls
-  el.menuDrawerBtn.addEventListener('click', openDrawer);
+  el.menuDrawerBtn.addEventListener('click', () => openDrawer({ showSettings: false }));
+  el.footerSettingsLockBtn?.addEventListener('click', () => openDrawer({ showSettings: true }));
   el.closeDrawerBtn.addEventListener('click', closeDrawer);
   el.drawerBackdrop.addEventListener('click', closeDrawer);
   document.querySelectorAll('.drawer-nav-link').forEach((link) => {

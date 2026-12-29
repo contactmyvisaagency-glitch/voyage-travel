@@ -496,6 +496,12 @@
           <button type="button" class="footer-link-btn" data-legal="privacy" data-i18n="footerPrivacy">Privacy Policy</button>
           <button type="button" class="footer-link-btn" data-legal="terms" data-i18n="footerTerms">Terms &amp; Conditions</button>
           <a href="#" id="footer-whatsapp-btn" target="_blank" rel="noopener noreferrer" data-i18n="footerContact">Contact</a>
+          <button type="button" class="footer-lock-btn" id="footer-settings-lock-btn" aria-label="Agency Settings" title="Agency Settings">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+          </button>
         </div>
       </div>
     </div>
@@ -510,7 +516,7 @@
     </div>
 
     <div class="drawer-body">
-      <nav class="drawer-nav" aria-label="Mobile Navigation">
+      <nav class="drawer-nav" id="drawer-nav-panel" aria-label="Mobile Navigation">
         <a href="#home" class="drawer-nav-link" data-i18n="navHome">Home</a>
         <a href="#destinations" class="drawer-nav-link" data-i18n="navDestinations">Destinations</a>
         <a href="#about" class="drawer-nav-link" data-i18n="navAbout">About</a>
@@ -518,9 +524,9 @@
         <a href="#contact" class="drawer-nav-link" data-i18n="navContact">Contact</a>
       </nav>
 
-      <hr class="drawer-divider" />
+      <hr class="drawer-divider hidden" id="drawer-settings-divider" />
 
-      <div class="drawer-settings">
+      <div class="drawer-settings hidden" id="drawer-settings-panel">
         <h3 class="drawer-section-title" data-i18n="agencySettings">Agency Settings</h3>
 
         <div class="setting-group">
