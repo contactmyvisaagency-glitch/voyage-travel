@@ -118,7 +118,9 @@
             </div>
           </div>
 
-          <div class="field-divider" id="divider-origin" aria-hidden="true"></div>
+          <button type="button" class="swap-airports-btn" id="swap-airports-btn" title="Swap origin and destination" aria-label="Swap origin and destination">
+            ⇄
+          </button>
 
           <!-- Destination -->
           <div class="search-field search-field-dest">
@@ -217,8 +219,13 @@
           <div class="results-controls">
             <div class="sort-chips" role="group" aria-label="Sort results">
               <button type="button" class="sort-chip active" data-sort="cheapest" id="sort-cheapest" data-i18n="sortCheapest">Cheapest</button>
+              <button type="button" class="sort-chip" data-sort="fastest" id="sort-fastest">Fastest</button>
               <button type="button" class="sort-chip" data-sort="best" id="sort-best" data-i18n="sortBestValue">Best Value</button>
             </div>
+            <button type="button" class="filter-chip hidden" id="filter-direct" aria-pressed="false">Direct Only</button>
+            <select class="filter-select hidden" id="filter-airline" aria-label="Filter by airline">
+              <option value="all">All Airlines</option>
+            </select>
             <button type="button" class="close-results-btn" id="close-results-btn" aria-label="Hide search results">✕</button>
           </div>
         </div>

@@ -5,7 +5,9 @@ const STORAGE_KEY = 'wijhati_agency_settings_v2';
 const state = {
   mode: 'flights', // 'flights' | 'hotels'
   tripType: 'oneway', // 'oneway' | 'roundtrip'
-  sort: 'cheapest', // 'cheapest' | 'best'
+  sort: 'cheapest', // 'cheapest' | 'fastest' | 'best'
+  directOnly: false,
+  airlineFilter: 'all',
   results: [],
   lastQuery: null,
   settings: {
@@ -23,7 +25,7 @@ const el = {
   tabRoundTrip: document.getElementById('tab-roundtrip'),
   searchForm: document.getElementById('travel-search-form'),
   fieldOrigin: document.getElementById('field-origin'),
-  dividerOrigin: document.getElementById('divider-origin'),
+  swapAirportsBtn: document.getElementById('swap-airports-btn'),
   inputOrigin: document.getElementById('input-origin'),
   originSuggestions: document.getElementById('origin-suggestions'),
   inputDestination: document.getElementById('input-destination'),
@@ -43,7 +45,10 @@ const el = {
   resultsSourceBadge: document.getElementById('results-source-badge'),
   resultsGrid: document.getElementById('results-grid'),
   sortCheapest: document.getElementById('sort-cheapest'),
+  sortFastest: document.getElementById('sort-fastest'),
   sortBest: document.getElementById('sort-best'),
+  filterDirect: document.getElementById('filter-direct'),
+  filterAirline: document.getElementById('filter-airline'),
   closeResultsBtn: document.getElementById('close-results-btn'),
 
   heroCtaBtn: document.getElementById('hero-cta-btn'),
@@ -188,7 +193,10 @@ function setMode(mode) {
 
   el.tripTypeSwitcher?.classList.toggle('hidden', !isFlights);
   el.fieldOrigin.classList.toggle('hidden', !isFlights);
-  el.dividerOrigin.classList.toggle('hidden', !isFlights);
+  el.swapAirportsBtn?.classList.toggle('hidden', !isFlights);
+  el.sortFastest?.classList.toggle('hidden', !isFlights);
+  el.filterDirect?.classList.toggle('hidden', !isFlights);
+  el.filterAirline?.classList.toggle('hidden', !isFlights);
 
   syncDateVisibility();
 
@@ -325,10 +333,19 @@ function renderEmptyState() {
 }
 
 function getSortedResults() {
-  const items = [...state.results];
+  let items = [...state.results];
   if (state.mode === 'flights') {
+    if (state.directOnly) {
+      items = items.filter((f) => f.stops === 0);
+    }
+    if (state.airlineFilter && state.airlineFilter !== 'all') {
+      items = items.filter((f) => f.airline === state.airlineFilter);
+    }
     if (state.sort === 'cheapest') {
       return items.sort((a, b) => a.basePrice - b.basePrice);
+    }
+    if (state.sort === 'fastest') {
+      return items.sort((a, b) => a.durationMinutes - b.durationMinutes);
     }
     return items.sort((a, b) => {
       if (a.stops !== b.stops) return a.stops - b.stops;
@@ -575,21 +592,47 @@ async function openFlightDetailsModal(flight) {
         const { formatted } = formatPrice(opt.price, opt.currency);
         const waMsg = `Hello Wijhati! I'd like to book ${flight.airline} (${flight.flightNumber}) ${flight.origin} → ${flight.destination} on ${flight.departureDate} via ${opt.provider} (${opt.cabin}, ${opt.baggage}) at ${formatted}.`;
         const slicesHtml = (opt.slices || [])
-          .map(
-            (s) => `
-            <div class="detail-slice-row">
-              <div>
-                <div class="detail-slice-tag">${escapeHtml(s.label)} · ${escapeHtml(s.departureDate)}</div>
-                <div class="detail-option-title">${escapeHtml(s.origin)} ${escapeHtml(s.departureTime)} → ${escapeHtml(s.destination)} ${escapeHtml(s.arrivalTime)}</div>
-              </div>
-              <div style="text-align: end;">
-                <div class="detail-option-meta">${escapeHtml(s.flightNumber)}</div>
-                <div class="detail-option-meta">${formatDuration(s.durationMinutes)} · ${s.stops === 0 ? 'Direct' : `${s.stops} Stop`}</div>
-              </div>
-            </div>
-          `
-          )
+          .map((s) => {
+            const segs = Array.isArray(s.segments) && s.segments.length > 0
+              ? s.segments
+              : [{
+                  origin: s.origin,
+                  destination: s.destination,
+                  departureDate: s.departureDate,
+                  departureTime: s.departureTime,
+                  arrivalTime: s.arrivalTime,
+                  flightNumber: s.flightNumber,
+                  durationMinutes: s.durationMinutes,
+                  layoverMinutes: 0,
+                }];
+            return segs
+              .map(
+                (seg, sIdx) => `
+                <div class="detail-slice-row">
+                  <div>
+                    <div class="detail-slice-tag">${escapeHtml(s.label)}${segs.length > 1 ? ` · Leg ${sIdx + 1}` : ''} · ${escapeHtml(seg.departureDate || s.departureDate)}</div>
+                    <div class="detail-option-title">${escapeHtml(seg.origin)} ${escapeHtml(seg.departureTime)} → ${escapeHtml(seg.destination)} ${escapeHtml(seg.arrivalTime)}</div>
+                    ${seg.layoverMinutes > 0 ? `<span class="detail-layover-pill">Layover: ${formatDuration(seg.layoverMinutes)} in ${escapeHtml(seg.layoverAirport || seg.destination)}</span>` : ''}
+                  </div>
+                  <div style="text-align: end;">
+                    <div class="detail-option-meta">${escapeHtml(seg.flightNumber)}</div>
+                    <div class="detail-option-meta">${formatDuration(seg.durationMinutes)}</div>
+                  </div>
+                </div>
+              `
+              )
+              .join('');
+          })
           .join('');
+
+        const baseFormatted = opt.baseAmount > 0 ? formatPrice(opt.baseAmount, opt.currency).formatted : null;
+        const taxFormatted = opt.taxAmount > 0 ? formatPrice(opt.taxAmount, opt.currency).formatted : null;
+        const taxBoxHtml = baseFormatted && taxFormatted ? `
+          <div class="detail-tax-box">
+            <span>Base Fare: <strong>${escapeHtml(baseFormatted)}</strong></span>
+            <span>Taxes &amp; Fees: <strong>${escapeHtml(taxFormatted)}</strong></span>
+          </div>
+        ` : '';
 
         return `
           <div class="detail-card">
@@ -609,6 +652,8 @@ async function openFlightDetailsModal(flight) {
               <span class="detail-badge ${opt.refundable ? 'ok' : ''}">${opt.refundable ? 'Refundable' : 'Non-refundable'}</span>
               <span class="detail-badge ${opt.changeable ? 'ok' : ''}">${opt.changeable ? 'Changeable' : 'No Changes'}</span>
             </div>
+
+            ${taxBoxHtml}
 
             <div class="detail-card-foot">
               <div class="price-stack">
@@ -712,6 +757,19 @@ async function executeSearch() {
     }
 
     state.results = state.mode === 'flights' ? data.flights || [] : data.hotels || [];
+
+    if (state.mode === 'flights' && el.filterAirline) {
+      const airlines = Array.from(new Set(state.results.map((f) => f.airline).filter(Boolean))).sort();
+      el.filterAirline.innerHTML = `<option value="all">All Airlines</option>${airlines.map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('')}`;
+      state.airlineFilter = 'all';
+      el.filterAirline.classList.remove('hidden');
+      el.filterDirect?.classList.remove('hidden');
+      el.sortFastest?.classList.remove('hidden');
+    } else {
+      el.filterAirline?.classList.add('hidden');
+      el.filterDirect?.classList.add('hidden');
+      el.sortFastest?.classList.add('hidden');
+    }
 
     const providerName = data.source === 'duffel' ? 'Live Duffel' : 'Live Availability';
     el.resultsSourceBadge.textContent = data.cached
@@ -879,18 +937,35 @@ function bindEvents() {
     }
   });
 
-  // Sort chips
-  el.sortCheapest.addEventListener('click', () => {
-    state.sort = 'cheapest';
-    el.sortCheapest.classList.add('active');
-    el.sortBest.classList.remove('active');
+  // Swap origin & destination
+  el.swapAirportsBtn?.addEventListener('click', () => {
+    const tmp = el.inputOrigin.value;
+    el.inputOrigin.value = el.inputDestination.value || 'Paris (CDG)';
+    el.inputDestination.value = tmp;
+  });
+
+  // Sort & filter controls
+  const setSort = (sortKey) => {
+    state.sort = sortKey;
+    el.sortCheapest?.classList.toggle('active', sortKey === 'cheapest');
+    el.sortFastest?.classList.toggle('active', sortKey === 'fastest');
+    el.sortBest?.classList.toggle('active', sortKey === 'best');
+    renderResults();
+  };
+
+  el.sortCheapest.addEventListener('click', () => setSort('cheapest'));
+  el.sortFastest?.addEventListener('click', () => setSort('fastest'));
+  el.sortBest.addEventListener('click', () => setSort('best'));
+
+  el.filterDirect?.addEventListener('click', () => {
+    state.directOnly = !state.directOnly;
+    el.filterDirect.classList.toggle('active', state.directOnly);
+    el.filterDirect.setAttribute('aria-pressed', String(state.directOnly));
     renderResults();
   });
 
-  el.sortBest.addEventListener('click', () => {
-    state.sort = 'best';
-    el.sortBest.classList.add('active');
-    el.sortCheapest.classList.remove('active');
+  el.filterAirline?.addEventListener('change', () => {
+    state.airlineFilter = el.filterAirline.value;
     renderResults();
   });
 

@@ -287,6 +287,29 @@ export async function getDuffelOfferDetails({ offerId }) {
     const segs = Array.isArray(s.segments) ? s.segments : [];
     const f = segs[0] || {};
     const l = segs[segs.length - 1] || f;
+    const segmentsDetail = segs.map((seg, sIdx) => {
+      let layoverMinutes = 0;
+      if (sIdx < segs.length - 1 && seg.arriving_at && segs[sIdx + 1]?.departing_at) {
+        const arr = new Date(seg.arriving_at).getTime();
+        const depNext = new Date(segs[sIdx + 1].departing_at).getTime();
+        if (!Number.isNaN(arr) && !Number.isNaN(depNext) && depNext > arr) {
+          layoverMinutes = Math.round((depNext - arr) / 60000);
+        }
+      }
+      return {
+        origin: seg.origin?.iata_code || '',
+        destination: seg.destination?.iata_code || '',
+        departureDate: seg.departing_at ? seg.departing_at.slice(0, 10) : '',
+        departureTime: seg.departing_at ? seg.departing_at.slice(11, 16) : '',
+        arrivalTime: seg.arriving_at ? seg.arriving_at.slice(11, 16) : '',
+        flightNumber: `${seg.marketing_carrier?.iata_code || ''} ${seg.marketing_carrier_flight_number || ''}`.trim(),
+        airline: seg.marketing_carrier?.name || offer.owner?.name || '',
+        durationMinutes: parseIsoDurationMinutes(seg.duration),
+        layoverMinutes,
+        layoverAirport: seg.destination?.iata_code || '',
+      };
+    });
+
     return {
       label: idx === 0 ? 'Outbound' : 'Return',
       origin: f.origin?.iata_code || '',
@@ -297,8 +320,13 @@ export async function getDuffelOfferDetails({ offerId }) {
       flightNumber: `${f.marketing_carrier?.iata_code || ''} ${f.marketing_carrier_flight_number || ''}`.trim(),
       durationMinutes: parseIsoDurationMinutes(s.duration),
       stops: Math.max(0, segs.length - 1),
+      segments: segmentsDetail,
     };
   });
+
+  const totalAmount = Math.round(Number(offer.total_amount || 0));
+  const baseAmount = Math.round(Number(offer.base_amount || 0));
+  const taxAmount = Math.round(Number(offer.tax_amount || (totalAmount > baseAmount && baseAmount > 0 ? totalAmount - baseAmount : 0)));
 
   const options = [
     {
@@ -311,7 +339,9 @@ export async function getDuffelOfferDetails({ offerId }) {
       refundable: refundAllowed,
       changeable: changeAllowed,
       slices: formattedSlices,
-      price: Math.round(Number(offer.total_amount || 0)),
+      baseAmount,
+      taxAmount,
+      price: totalAmount,
       currency: sanitizeCurrency(offer.total_currency, 'EUR'),
     },
   ];
