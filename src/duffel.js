@@ -525,12 +525,22 @@ export async function searchDuffelHotels({ city, checkin, checkout, adults = 2, 
             .map((a) => (typeof a === 'string' ? a : a?.description || a?.type || ''))
             .filter(Boolean)
         : [];
-      const address = acc.location?.address?.line_one || acc.location?.address?.city_name || city;
+      const addrObj = acc.location?.address || {};
+      const address = addrObj.line_one || addrObj.city_name || city;
+      const fullAddress = [addrObj.line_one, addrObj.city_name, addrObj.postal_code, addrObj.country_code]
+        .filter(Boolean)
+        .join(', ') || address;
+      const geo = acc.location?.geographic_coordinates || {};
+      const latitude = Number.isFinite(Number(geo.latitude)) ? Number(geo.latitude) : null;
+      const longitude = Number.isFinite(Number(geo.longitude)) ? Number(geo.longitude) : null;
       return {
         id: item.id,
         searchResultId: item.id,
         name: acc.name || `Hotel in ${city}`,
         area: address,
+        fullAddress,
+        latitude,
+        longitude,
         city,
         checkin,
         checkout: effectiveCheckout,

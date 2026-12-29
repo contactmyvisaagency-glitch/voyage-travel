@@ -752,6 +752,11 @@ function renderResults() {
           `• Displayed Rate: ${perNightFormatted} / night (${totalFormatted} total)`,
         ].join('\n');
 
+        const hasCoords = Number.isFinite(hotel.latitude) && Number.isFinite(hotel.longitude);
+        const mapsExternalUrl = hasCoords
+          ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${hotel.latitude},${hotel.longitude}`)}`
+          : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${hotel.name} ${hotel.fullAddress || hotel.area} ${hotel.city || ''}`)}`;
+
         return `
           <article class="result-card hotel-card">
             <div class="hotel-photo-wrap">
@@ -761,7 +766,16 @@ function renderResults() {
             <div class="hotel-card-body">
               <div>
                 <h3 class="hotel-name">${escapeHtml(hotel.name)}</h3>
-                <p class="hotel-area">${escapeHtml(hotel.area)}</p>
+                <div class="hotel-area-row">
+                  <p class="hotel-area">${escapeHtml(hotel.area)}</p>
+                  <button type="button" class="hotel-map-inline-btn" data-index="${idx}" title="Show hotel on map">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                      <circle cx="12" cy="10" r="3" />
+                    </svg>
+                    <span>Show on map</span>
+                  </button>
+                </div>
                 <p class="hotel-reviews">${escapeHtml(hotel.reviews)} verified guest reviews</p>
                 <div class="hotel-meta-badges">
                   <span class="detail-badge ok">Taxes &amp; fees incl.</span>
@@ -775,7 +789,8 @@ function renderResults() {
                   ${madEquiv ? `<span class="mad-equiv">${escapeHtml(madEquiv)} total</span>` : ''}
                 </div>
                 <div class="card-actions-row">
-                  <button type="button" class="btn-outline-sm hotel-details-btn" data-index="${idx}">Room Prices</button>
+                  <a href="${mapsExternalUrl}" target="_blank" rel="noopener noreferrer" class="btn-outline-sm" title="Open location in Google Maps">Map ↗</a>
+                  <button type="button" class="btn-outline-sm hotel-details-btn" data-index="${idx}">Rooms &amp; Map</button>
                   <a href="${buildWhatsappUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">
                     Book via WhatsApp
                   </a>
@@ -789,6 +804,9 @@ function renderResults() {
 
     el.resultsGrid.querySelectorAll('.hotel-details-btn').forEach((btn) => {
       btn.addEventListener('click', () => openHotelDetailsModal(sorted[Number(btn.dataset.index)]));
+    });
+    el.resultsGrid.querySelectorAll('.hotel-map-inline-btn').forEach((btn) => {
+      btn.addEventListener('click', () => openHotelDetailsModal(sorted[Number(btn.dataset.index)], { focusMap: true }));
     });
   }
 }
@@ -894,9 +912,46 @@ async function openFlightDetailsModal(flight) {
   }
 }
 
-async function openHotelDetailsModal(hotel) {
+function buildHotelMapHtml(hotel) {
+  const hasCoords = Number.isFinite(hotel.latitude) && Number.isFinite(hotel.longitude);
+  const displayAddr = hotel.fullAddress || hotel.area || hotel.city || hotel.name;
+  const externalUrl = hasCoords
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${hotel.latitude},${hotel.longitude}`)}`
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${hotel.name} ${displayAddr}`)}`;
+
+  let embedUrl;
+  if (hasCoords) {
+    const lat = hotel.latitude;
+    const lon = hotel.longitude;
+    const delta = 0.008;
+    const bbox = `${lon - delta},${lat - delta},${lon + delta},${lat + delta}`;
+    embedUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(bbox)}&layer=mapnik&marker=${encodeURIComponent(`${lat},${lon}`)}`;
+  } else {
+    embedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(`${hotel.name} ${displayAddr}`)}&z=15&output=embed`;
+  }
+
+  return `
+    <div class="hotel-modal-map-wrap" id="hotel-modal-map">
+      <div class="hotel-map-header">
+        <span class="hotel-map-address">📍 ${escapeHtml(displayAddr)}</span>
+        <a href="${externalUrl}" target="_blank" rel="noopener noreferrer" class="hotel-map-link">Open in Google Maps ↗</a>
+      </div>
+      <iframe
+        class="hotel-map-frame"
+        src="${embedUrl}"
+        loading="lazy"
+        referrerpolicy="no-referrer-when-downgrade"
+        title="Map location for ${escapeHtml(hotel.name)}"
+        allowfullscreen
+      ></iframe>
+    </div>
+  `;
+}
+
+async function openHotelDetailsModal(hotel, { focusMap = false } = {}) {
   if (!hotel) return;
-  openModal(`${hotel.name} — Live Room Prices`, '<p>Loading live room prices...</p>');
+  const mapHtml = buildHotelMapHtml(hotel);
+  openModal(`${hotel.name} — Rooms & Location`, `${mapHtml}<p>Loading live room prices...</p>`);
   try {
     const params = new URLSearchParams({
       searchResultId: hotel.searchResultId || '',
@@ -912,7 +967,7 @@ async function openHotelDetailsModal(hotel) {
     if (!res.ok) throw new Error(data.error || 'Unable to load room prices');
     const rooms = data.rooms || [];
     if (rooms.length === 0) {
-      el.modalBody.innerHTML = '<p>No room breakdown returned for this property. Please message our concierge on WhatsApp for live room confirmation.</p>';
+      el.modalBody.innerHTML = `${mapHtml}<p>No room breakdown returned for this property. Please message our concierge on WhatsApp for live room confirmation.</p>`;
       return;
     }
 
@@ -983,6 +1038,7 @@ async function openHotelDetailsModal(hotel) {
 
       el.modalBody.innerHTML = `
         ${galleryHtml}
+        ${mapHtml}
         ${amenitiesHtml}
         <div class="room-filter-bar">
           <button type="button" class="filter-chip ${!onlyBreakfast && !onlyFreeCancel ? 'active' : ''}" id="room-filter-all">All Rooms (${rooms.length})</button>
@@ -1016,8 +1072,13 @@ async function openHotelDetailsModal(hotel) {
     };
 
     renderRoomsList();
+    if (focusMap) {
+      setTimeout(() => {
+        document.getElementById('hotel-modal-map')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 120);
+    }
   } catch (err) {
-    el.modalBody.innerHTML = `<p>${escapeHtml(err.message)}</p>`;
+    el.modalBody.innerHTML = `${mapHtml}<p>${escapeHtml(err.message)}</p>`;
   }
 }
 

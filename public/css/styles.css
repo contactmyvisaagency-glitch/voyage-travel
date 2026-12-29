@@ -623,6 +623,86 @@ a {
   margin-bottom: 6px;
 }
 
+/* Hotel Map (Inline & Modal Embed) */
+.hotel-area-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.hotel-map-inline-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  color: var(--ink-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.hotel-map-inline-btn:hover {
+  opacity: 0.7;
+}
+
+.hotel-modal-map-wrap {
+  margin-bottom: 16px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--bg-elevated);
+}
+
+.hotel-map-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--bg-canvas);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.hotel-map-address {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hotel-map-link {
+  flex-shrink: 0;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  background: #FFFFFF;
+  border: 1px solid var(--border-hairline);
+  border-radius: 9999px;
+  padding: 5px 11px;
+  transition: border-color 0.2s ease;
+}
+
+.hotel-map-link:hover {
+  border-color: var(--ink-primary);
+}
+
+.hotel-map-frame {
+  display: block;
+  width: 100%;
+  height: 210px;
+  border: 0;
+  background: #EFECE6;
+}
+
 .icon-btn {
   background: transparent;
   border: 1px solid transparent;
