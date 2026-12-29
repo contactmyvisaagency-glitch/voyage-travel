@@ -363,10 +363,28 @@ function renderResults() {
           `• Trip: ${tripLabel}`,
           `• Route: ${flight.origin} → ${flight.destination}`,
           `• Airline: ${flight.airline} (${flight.flightNumber})`,
-          `• Time: ${flight.departureTime} - ${flight.arrivalTime} (${flight.stopLabel})`,
+          `• Outbound: ${flight.departureTime} - ${flight.arrivalTime} (${flight.stopLabel})`,
+          ...(flight.returnInfo ? [`• Return: ${flight.returnInfo.departureTime} - ${flight.returnInfo.arrivalTime} (${flight.returnInfo.flightNumber})`] : []),
           `• Travelers: ${travelersText}`,
           `• Displayed Price: ${formatted}`,
         ].join('\n');
+
+        const returnHtml = flight.returnInfo ? `
+          <div class="flight-route-row flight-return-row">
+            <div class="flight-time-col">
+              <span class="flight-time">${escapeHtml(flight.returnInfo.departureTime)}</span>
+              <span class="flight-iata">${escapeHtml(flight.returnInfo.origin)}</span>
+            </div>
+            <div class="flight-duration-col">
+              <span class="flight-duration-text">${formatDuration(flight.returnInfo.durationMinutes)} · Return</span>
+              <div class="flight-line" aria-hidden="true"></div>
+            </div>
+            <div class="flight-time-col" style="text-align: end;">
+              <span class="flight-time">${escapeHtml(flight.returnInfo.arrivalTime)}</span>
+              <span class="flight-iata">${escapeHtml(flight.returnInfo.destination)}</span>
+            </div>
+          </div>
+        ` : '';
 
         return `
           <article class="result-card">
@@ -392,11 +410,12 @@ function renderResults() {
                 <span class="flight-iata">${escapeHtml(flight.destination)}</span>
               </div>
             </div>
+            ${returnHtml}
 
             <div class="result-card-footer">
               <div class="price-stack">
                 <span class="price-value">${escapeHtml(formatted)}</span>
-                <span class="price-caption">${isRoundTrip ? `Round-trip · ${escapeHtml(flight.departureDate)} → ${escapeHtml(flight.returnDate)}` : 'Per traveler · taxes incl.'}</span>
+                <span class="price-caption">${isRoundTrip ? 'Round-trip · taxes incl.' : 'Per traveler · taxes incl.'}</span>
               </div>
               <div class="card-actions-row">
                 <button type="button" class="btn-outline-sm flight-details-btn" data-index="${idx}">Fare &amp; Baggage</button>
@@ -486,15 +505,50 @@ async function openFlightDetailsModal(flight) {
       .map((opt) => {
         const { formatted } = formatPrice(opt.price, opt.currency);
         const waMsg = `Hello Wijhati! I'd like to book ${flight.airline} (${flight.flightNumber}) ${flight.origin} → ${flight.destination} on ${flight.departureDate} via ${opt.provider} (${opt.cabin}, ${opt.baggage}) at ${formatted}.`;
-        return `
-          <div class="detail-option-row">
-            <div>
-              <div class="detail-option-title">${escapeHtml(opt.provider)} · ${escapeHtml(opt.cabin)}</div>
-              <div class="detail-option-meta">${escapeHtml(opt.baggage)}</div>
+        const slicesHtml = (opt.slices || [])
+          .map(
+            (s) => `
+            <div class="detail-slice-row">
+              <div>
+                <div class="detail-slice-tag">${escapeHtml(s.label)} · ${escapeHtml(s.departureDate)}</div>
+                <div class="detail-option-title">${escapeHtml(s.origin)} ${escapeHtml(s.departureTime)} → ${escapeHtml(s.destination)} ${escapeHtml(s.arrivalTime)}</div>
+              </div>
+              <div style="text-align: end;">
+                <div class="detail-option-meta">${escapeHtml(s.flightNumber)}</div>
+                <div class="detail-option-meta">${formatDuration(s.durationMinutes)} · ${s.stops === 0 ? 'Direct' : `${s.stops} Stop`}</div>
+              </div>
             </div>
-            <div class="card-actions-row">
-              <strong>${escapeHtml(formatted)}</strong>
-              <a href="${buildWhatsappUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="btn-whatsapp btn-whatsapp-sm">Book</a>
+          `
+          )
+          .join('');
+
+        return `
+          <div class="detail-card">
+            <div class="detail-card-head">
+              <div>
+                <div class="detail-option-title">${escapeHtml(opt.provider)}</div>
+                <div class="detail-option-meta">${escapeHtml(opt.cabin)} Class</div>
+              </div>
+              <span class="stops-badge direct">Live Offer</span>
+            </div>
+
+            ${slicesHtml}
+
+            <div class="detail-badges">
+              <span class="detail-badge ok">${escapeHtml(String(opt.cabinBags ?? 1))}× Cabin Bag</span>
+              <span class="detail-badge ${opt.checkedBags > 0 ? 'ok' : ''}">${escapeHtml(String(opt.checkedBags ?? 0))}× Checked Bag</span>
+              <span class="detail-badge ${opt.refundable ? 'ok' : ''}">${opt.refundable ? 'Refundable' : 'Non-refundable'}</span>
+              <span class="detail-badge ${opt.changeable ? 'ok' : ''}">${opt.changeable ? 'Changeable' : 'No Changes'}</span>
+            </div>
+
+            <div class="detail-card-foot">
+              <div class="price-stack">
+                <span class="price-value">${escapeHtml(formatted)}</span>
+                <span class="price-caption">Total fare · taxes &amp; fees included</span>
+              </div>
+              <a href="${buildWhatsappUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">
+                Book via WhatsApp
+              </a>
             </div>
           </div>
         `;

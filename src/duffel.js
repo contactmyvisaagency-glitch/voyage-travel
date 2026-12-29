@@ -108,6 +108,25 @@ function normalizeDuffelOffer(offer, origin, destination, date, returnDate) {
   const durationMinutes = parseIsoDurationMinutes(outSlice.duration);
   const stops = Math.max(0, outSegments.length - 1);
 
+  const retSlice = slices[1] || null;
+  let returnInfo = null;
+  if (retSlice) {
+    const retSegs = Array.isArray(retSlice.segments) ? retSlice.segments : [];
+    const rFirst = retSegs[0] || {};
+    const rLast = retSegs[retSegs.length - 1] || rFirst;
+    const rCarrier = rFirst.marketing_carrier?.iata_code || carrierCode;
+    const rNum = rFirst.marketing_carrier_flight_number || '';
+    returnInfo = {
+      origin: rFirst.origin?.iata_code || destination,
+      destination: rLast.destination?.iata_code || origin,
+      flightNumber: `${rCarrier} ${rNum}`.trim(),
+      departureTime: rFirst.departing_at ? rFirst.departing_at.slice(11, 16) : '',
+      arrivalTime: rLast.arriving_at ? rLast.arriving_at.slice(11, 16) : '',
+      durationMinutes: parseIsoDurationMinutes(retSlice.duration),
+      stops: Math.max(0, retSegs.length - 1),
+    };
+  }
+
   return {
     id: offer.id,
     offerId: offer.id,
@@ -117,6 +136,7 @@ function normalizeDuffelOffer(offer, origin, destination, date, returnDate) {
     destination: lastSeg.destination?.iata_code || destination,
     departureDate: date,
     returnDate: returnDate || null,
+    returnInfo,
     tripType: returnDate ? 'roundtrip' : 'oneway',
     departureTime,
     arrivalTime,
@@ -190,23 +210,44 @@ export async function getDuffelOfferDetails({ offerId }) {
   const slices = Array.isArray(offer.slices) ? offer.slices : [];
   const firstSeg = slices[0]?.segments?.[0] || {};
   const baggages = firstSeg.passengers?.[0]?.baggages || [];
+  const carryOn = baggages.find((b) => b.type === 'carry_on');
+  const checked = baggages.find((b) => b.type === 'checked');
+
   const baggageSummary = baggages.length > 0
     ? baggages.map((b) => `${b.quantity}x ${b.type === 'checked' ? 'Checked Bag' : 'Cabin Bag'}`).join(', ')
-    : 'Carry-on included (check checked bag with airline)';
+    : 'Carry-on included';
 
-  const refundAllowed = offer.conditions?.refund_before_departure?.allowed;
-  const changeAllowed = offer.conditions?.change_before_departure?.allowed;
-  const policyParts = [
-    refundAllowed ? 'Refundable' : 'Non-refundable',
-    changeAllowed ? 'Changeable' : 'No changes',
-  ];
+  const refundAllowed = Boolean(offer.conditions?.refund_before_departure?.allowed);
+  const changeAllowed = Boolean(offer.conditions?.change_before_departure?.allowed);
+
+  const formattedSlices = slices.map((s, idx) => {
+    const segs = Array.isArray(s.segments) ? s.segments : [];
+    const f = segs[0] || {};
+    const l = segs[segs.length - 1] || f;
+    return {
+      label: idx === 0 ? 'Outbound' : 'Return',
+      origin: f.origin?.iata_code || '',
+      destination: l.destination?.iata_code || '',
+      departureDate: f.departing_at ? f.departing_at.slice(0, 10) : '',
+      departureTime: f.departing_at ? f.departing_at.slice(11, 16) : '',
+      arrivalTime: l.arriving_at ? l.arriving_at.slice(11, 16) : '',
+      flightNumber: `${f.marketing_carrier?.iata_code || ''} ${f.marketing_carrier_flight_number || ''}`.trim(),
+      durationMinutes: parseIsoDurationMinutes(s.duration),
+      stops: Math.max(0, segs.length - 1),
+    };
+  });
 
   const options = [
     {
       id: offer.id,
       provider: offer.owner?.name || 'Airline Direct',
       cabin: firstSeg.passengers?.[0]?.cabin_class_marketing_name || 'Economy',
-      baggage: `${baggageSummary} · ${policyParts.join(' · ')}`,
+      baggage: baggageSummary,
+      cabinBags: carryOn ? carryOn.quantity : 1,
+      checkedBags: checked ? checked.quantity : 0,
+      refundable: refundAllowed,
+      changeable: changeAllowed,
+      slices: formattedSlices,
       price: Math.round(Number(offer.total_amount || 0)),
       currency: sanitizeCurrency(offer.total_currency, 'EUR'),
     },
