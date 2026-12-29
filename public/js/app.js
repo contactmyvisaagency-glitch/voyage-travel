@@ -99,6 +99,15 @@ function formatPrice(baseAmount, currency) {
   };
 }
 
+function formatMadEquiv(finalAmount, currency) {
+  if (currency === 'MAD') return '';
+  const rates = { EUR: 10.85, USD: 9.95 };
+  const rate = rates[currency];
+  if (!rate) return '';
+  const mad = Math.round(finalAmount * rate);
+  return `≈ ${mad.toLocaleString('en-US')} MAD`;
+}
+
 function formatDuration(minutes) {
   const m = Number(minutes) || 0;
   const hrs = Math.floor(m / 60);
@@ -525,7 +534,8 @@ function renderResults() {
         const { formatted: perNightFormatted } = formatPrice(hotel.basePricePerNight, hotelCurrency);
         const nights = hotel.nights || 1;
         const totalBase = hotel.baseTotalPrice || hotel.basePricePerNight * nights;
-        const { formatted: totalFormatted } = formatPrice(totalBase, hotelCurrency);
+        const { finalAmount: totalFinal, formatted: totalFormatted } = formatPrice(totalBase, hotelCurrency);
+        const madEquiv = formatMadEquiv(totalFinal, hotelCurrency);
         const waMsg = [
           `Hello Wijhati! I'd like to book this hotel:`,
           `• Hotel: ${hotel.name}`,
@@ -547,11 +557,16 @@ function renderResults() {
                 <h3 class="hotel-name">${escapeHtml(hotel.name)}</h3>
                 <p class="hotel-area">${escapeHtml(hotel.area)}</p>
                 <p class="hotel-reviews">${escapeHtml(hotel.reviews)} verified guest reviews</p>
+                <div class="hotel-meta-badges">
+                  <span class="detail-badge ok">Taxes &amp; fees incl.</span>
+                  <span class="detail-badge">${nights} night${nights > 1 ? 's' : ''} · ${escapeHtml(travelersText)}</span>
+                </div>
               </div>
               <div class="result-card-footer">
                 <div class="price-stack">
                   <span class="price-value">${escapeHtml(perNightFormatted)}</span>
-                  <span class="price-caption">Per night · ${escapeHtml(totalFormatted)} total (${nights} nights)</span>
+                  <span class="price-caption">Per night · ${escapeHtml(totalFormatted)} total</span>
+                  ${madEquiv ? `<span class="mad-equiv">${escapeHtml(madEquiv)} total</span>` : ''}
                 </div>
                 <div class="card-actions-row">
                   <button type="button" class="btn-outline-sm hotel-details-btn" data-index="${idx}">Room Prices</button>
@@ -694,24 +709,74 @@ async function openHotelDetailsModal(hotel) {
       el.modalBody.innerHTML = '<p>No room breakdown returned for this property. Please message our concierge on WhatsApp for live room confirmation.</p>';
       return;
     }
-    el.modalBody.innerHTML = rooms
-      .map((room) => {
-        const { formatted } = formatPrice(room.price, room.currency);
-        const waMsg = `Hello Wijhati! I'd like to book "${room.name}" at ${hotel.name} (${hotel.checkin} → ${hotel.checkout}) — ${room.mealPlan}, ${room.cancellation} at ${formatted}.`;
-        return `
-          <div class="detail-option-row">
-            <div>
-              <div class="detail-option-title">${escapeHtml(room.name)}</div>
-              <div class="detail-option-meta">${escapeHtml(room.mealPlan)} · ${escapeHtml(room.cancellation)}</div>
-            </div>
-            <div class="card-actions-row">
-              <strong>${escapeHtml(formatted)}</strong>
-              <a href="${buildWhatsappUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="btn-whatsapp btn-whatsapp-sm">Book</a>
-            </div>
-          </div>
-        `;
-      })
-      .join('');
+
+    let onlyBreakfast = false;
+    let onlyFreeCancel = false;
+
+    const renderRoomsList = () => {
+      const filtered = rooms.filter((r) => {
+        const hasB = r.hasBreakfast ?? /breakfast|half board|full board|all inclusive/i.test(r.mealPlan || '');
+        const hasC = r.freeCancellation ?? /free cancel/i.test(r.cancellation || '');
+        if (onlyBreakfast && !hasB) return false;
+        if (onlyFreeCancel && !hasC) return false;
+        return true;
+      });
+
+      const listHtml = filtered.length === 0
+        ? '<p>No rooms match the selected filters. Try clearing a filter above.</p>'
+        : filtered
+            .map((room) => {
+              const { finalAmount, formatted } = formatPrice(room.price, room.currency);
+              const madEquiv = formatMadEquiv(finalAmount, room.currency);
+              const hasB = room.hasBreakfast ?? /breakfast|half board|full board|all inclusive/i.test(room.mealPlan || '');
+              const hasC = room.freeCancellation ?? /free cancel/i.test(room.cancellation || '');
+              const waMsg = `Hello Wijhati! I'd like to book "${room.name}" at ${hotel.name} (${hotel.checkin} → ${hotel.checkout}) — ${room.mealPlan}, ${room.cancellation} at ${formatted}.`;
+              return `
+                <div class="detail-option-row">
+                  <div>
+                    <div class="detail-option-title">${escapeHtml(room.name)}</div>
+                    <div class="hotel-meta-badges">
+                      <span class="detail-badge ${hasB ? 'ok' : ''}">${escapeHtml(room.mealPlan)}</span>
+                      <span class="detail-badge ${hasC ? 'ok' : ''}">${escapeHtml(room.cancellation)}</span>
+                    </div>
+                  </div>
+                  <div class="card-actions-row">
+                    <div class="price-stack" style="text-align: end;">
+                      <strong>${escapeHtml(formatted)}</strong>
+                      ${madEquiv ? `<span class="mad-equiv">${escapeHtml(madEquiv)}</span>` : ''}
+                    </div>
+                    <a href="${buildWhatsappUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="btn-whatsapp btn-whatsapp-sm">Book</a>
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+
+      el.modalBody.innerHTML = `
+        <div class="room-filter-bar">
+          <button type="button" class="filter-chip ${!onlyBreakfast && !onlyFreeCancel ? 'active' : ''}" id="room-filter-all">All Rooms (${rooms.length})</button>
+          <button type="button" class="filter-chip ${onlyBreakfast ? 'active' : ''}" id="room-filter-breakfast">Breakfast Included</button>
+          <button type="button" class="filter-chip ${onlyFreeCancel ? 'active' : ''}" id="room-filter-cancel">Free Cancellation</button>
+        </div>
+        ${listHtml}
+      `;
+
+      document.getElementById('room-filter-all')?.addEventListener('click', () => {
+        onlyBreakfast = false;
+        onlyFreeCancel = false;
+        renderRoomsList();
+      });
+      document.getElementById('room-filter-breakfast')?.addEventListener('click', () => {
+        onlyBreakfast = !onlyBreakfast;
+        renderRoomsList();
+      });
+      document.getElementById('room-filter-cancel')?.addEventListener('click', () => {
+        onlyFreeCancel = !onlyFreeCancel;
+        renderRoomsList();
+      });
+    };
+
+    renderRoomsList();
   } catch (err) {
     el.modalBody.innerHTML = `<p>${escapeHtml(err.message)}</p>`;
   }

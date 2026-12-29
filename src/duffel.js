@@ -460,11 +460,16 @@ export async function getDuffelHotelRates({ searchResultId, hotelId, hotelUrl, c
   for (const room of roomsRaw) {
     const rates = Array.isArray(room.rates) ? room.rates : [];
     for (const rate of rates) {
+      const boardStr = rate.board_type ? rate.board_type.replace(/_/g, ' ') : 'Room Only';
+      const hasBreakfast = /breakfast|half board|full board|all inclusive/i.test(boardStr);
+      const freeCancellation = Boolean(rate.cancellation_timeline?.[0]?.before);
       rooms.push({
         id: rate.id,
         name: room.name || 'Room',
-        mealPlan: rate.board_type ? rate.board_type.replace(/_/g, ' ') : 'Room Only',
-        cancellation: rate.cancellation_timeline?.[0]?.before ? 'Free cancellation available' : 'See policy',
+        mealPlan: boardStr,
+        hasBreakfast,
+        freeCancellation,
+        cancellation: freeCancellation ? 'Free cancellation available' : 'Non-refundable / See policy',
         price: Math.round(Number(rate.total_amount || 0)),
         currency: sanitizeCurrency(rate.total_currency, currency),
       });
