@@ -206,7 +206,23 @@ function setTripType(tripType) {
   syncDateVisibility();
 }
 
-function resolveAirportQuery(rawInput, fallback = { city: 'Paris', iata: 'CDG', country: 'France' }) {
+function stripAccents(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+const CITY_ALIASES = {
+  tetouan: 'TTU',
+  tanger: 'TNG',
+  casa: 'CMN',
+  fez: 'FEZ',
+  marrakesh: 'RAK',
+};
+
+function resolveAirportQuery(rawInput, fallback = { city: 'Tangier', iata: 'TNG', country: 'Morocco' }) {
   const value = (rawInput || '').trim();
   if (!value) return fallback;
 
@@ -218,12 +234,17 @@ function resolveAirportQuery(rawInput, fallback = { city: 'Paris', iata: 'CDG', 
     return { city: value.replace(/\s*\([A-Za-z]{3}\)\s*/, '').trim() || code, iata: code, country: '' };
   }
 
-  const lower = value.toLowerCase();
+  const lower = stripAccents(value);
+  if (CITY_ALIASES[lower]) {
+    const aliased = AIRPORTS.find((a) => a.iata === CITY_ALIASES[lower]);
+    if (aliased) return aliased;
+  }
+
   const match = AIRPORTS.find(
     (a) =>
       a.iata.toLowerCase() === lower ||
-      a.city.toLowerCase() === lower ||
-      a.airport.toLowerCase() === lower
+      stripAccents(a.city) === lower ||
+      stripAccents(a.airport) === lower
   );
   if (match) return match;
 
@@ -232,7 +253,7 @@ function resolveAirportQuery(rawInput, fallback = { city: 'Paris', iata: 'CDG', 
   }
 
   const partial = AIRPORTS.find(
-    (a) => a.city.toLowerCase().includes(lower) || a.airport.toLowerCase().includes(lower)
+    (a) => stripAccents(a.city).includes(lower) || stripAccents(a.airport).includes(lower)
   );
   if (partial) return partial;
 
@@ -240,15 +261,15 @@ function resolveAirportQuery(rawInput, fallback = { city: 'Paris', iata: 'CDG', 
 }
 
 function renderAirportDropdown(inputEl, dropdownEl, filterText = '') {
-  const q = filterText.trim().toLowerCase();
+  const q = stripAccents(filterText);
   // Avoid filtering out everything if input already has "City (IATA)" format
   const effectiveQ = /\([A-Za-z]{3}\)$/.test(filterText.trim()) ? '' : q;
   const matches = AIRPORTS.filter(
     (a) =>
       !effectiveQ ||
-      a.city.toLowerCase().includes(effectiveQ) ||
-      a.country.toLowerCase().includes(effectiveQ) ||
-      a.airport.toLowerCase().includes(effectiveQ) ||
+      stripAccents(a.city).includes(effectiveQ) ||
+      stripAccents(a.country).includes(effectiveQ) ||
+      stripAccents(a.airport).includes(effectiveQ) ||
       a.iata.toLowerCase().includes(effectiveQ)
   );
 
