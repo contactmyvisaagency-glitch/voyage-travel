@@ -1263,4 +1263,103 @@ function bindEvents() {
   });
 }
 
-initSettings().then(bindEvents);
+function init3DEffects() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const tiltSelector = '.dest-card, .result-card, .blog-card, .trust-item, .offer-banner, .detail-card';
+
+  const getMaxTilt = (card) => {
+    if (card.classList.contains('offer-banner')) return 2.8;
+    if (card.classList.contains('result-card') || card.classList.contains('detail-card')) return 3.6;
+    if (card.classList.contains('trust-item')) return 5.0;
+    return 6.5; // dest-card & blog-card
+  };
+
+  if (canHover) {
+    let activeCard = null;
+    let rafId = null;
+    let lastEvent = null;
+
+    const resetCard = (card) => {
+      if (!card) return;
+      card.classList.remove('is-tilting');
+      card.style.setProperty('--rx', '0deg');
+      card.style.setProperty('--ry', '0deg');
+      card.style.setProperty('--tz', '0px');
+      card.style.setProperty('--glare-opacity', '0');
+    };
+
+    const applyTilt = () => {
+      rafId = null;
+      if (!activeCard || !lastEvent) return;
+      const rect = activeCard.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+
+      const px = Math.min(1, Math.max(0, (lastEvent.clientX - rect.left) / rect.width));
+      const py = Math.min(1, Math.max(0, (lastEvent.clientY - rect.top) / rect.height));
+      const maxTilt = getMaxTilt(activeCard);
+
+      const ry = ((px - 0.5) * 2 * maxTilt).toFixed(2);
+      const rx = ((0.5 - py) * 2 * maxTilt).toFixed(2);
+
+      activeCard.style.setProperty('--rx', `${rx}deg`);
+      activeCard.style.setProperty('--ry', `${ry}deg`);
+      activeCard.style.setProperty('--tz', activeCard.classList.contains('offer-banner') ? '6px' : '12px');
+      activeCard.style.setProperty('--gx', `${(px * 100).toFixed(1)}%`);
+      activeCard.style.setProperty('--gy', `${(py * 100).toFixed(1)}%`);
+      activeCard.style.setProperty('--glare-opacity', '1');
+    };
+
+    document.addEventListener('pointermove', (e) => {
+      const target = e.target.closest?.(tiltSelector);
+      if (target !== activeCard) {
+        resetCard(activeCard);
+        activeCard = target;
+        if (activeCard) activeCard.classList.add('is-tilting');
+      }
+      if (!activeCard) return;
+      lastEvent = e;
+      if (!rafId) rafId = requestAnimationFrame(applyTilt);
+    }, { passive: true });
+
+    document.addEventListener('pointerleave', () => {
+      resetCard(activeCard);
+      activeCard = null;
+    });
+
+    window.addEventListener('scroll', () => {
+      if (activeCard) {
+        resetCard(activeCard);
+        activeCard = null;
+      }
+    }, { passive: true });
+  }
+
+  // Subtle 3D scroll reveal for static editorial sections
+  const revealTargets = document.querySelectorAll('.trust-item, #featured-destinations-grid .dest-card, .offer-banner, .blog-card');
+  if ('IntersectionObserver' in window && revealTargets.length > 0) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -24px 0px' }
+    );
+
+    revealTargets.forEach((node, idx) => {
+      node.classList.add('reveal-3d');
+      node.style.transitionDelay = `${(idx % 4) * 55}ms`;
+      observer.observe(node);
+    });
+  }
+}
+
+initSettings().then(() => {
+  bindEvents();
+  init3DEffects();
+});

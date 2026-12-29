@@ -2178,3 +2178,256 @@ html[dir="rtl"] .settings-drawer {
     opacity: 1;
   }
 }
+
+/* =========================================================
+   Luxury Editorial 3D Depth, Tilt & Motion System
+   ========================================================= */
+.results-grid,
+.destinations-cards,
+.blog-grid,
+.trust-grid,
+.modal-dest-grid,
+.offer-section {
+  perspective: 1150px;
+}
+
+.dest-card,
+.result-card,
+.hotel-card,
+.blog-card,
+.trust-item,
+.offer-banner,
+.detail-card {
+  --rx: 0deg;
+  --ry: 0deg;
+  --tz: 0px;
+  --gx: 50%;
+  --gy: 50%;
+  --glare-opacity: 0;
+  position: relative;
+  will-change: transform;
+  transform: rotateX(var(--rx)) rotateY(var(--ry)) translateZ(var(--tz));
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.3s ease;
+}
+
+.is-tilting {
+  transition: transform 0.1s ease-out,
+    box-shadow 0.25s ease-out,
+    border-color 0.25s ease !important;
+}
+
+/* Warm specular sunlight glare layer */
+.dest-card::after,
+.result-card::after,
+.blog-img-wrap::after,
+.offer-banner::after,
+.detail-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 4;
+  opacity: var(--glare-opacity);
+  background: radial-gradient(
+    circle 260px at var(--gx) var(--gy),
+    rgba(255, 255, 255, 0.32),
+    rgba(255, 248, 238, 0.08) 42%,
+    transparent 70%
+  );
+  transition: opacity 0.35s ease;
+}
+
+.result-card::after,
+.detail-card::after {
+  background: radial-gradient(
+    circle 240px at var(--gx) var(--gy),
+    rgba(15, 15, 16, 0.045),
+    rgba(255, 250, 242, 0.14) 36%,
+    transparent 72%
+  );
+}
+
+/* Destination Cards: 3D parallax caption & deep shadow */
+.dest-card:hover {
+  box-shadow: 0 28px 56px -18px rgba(15, 15, 16, 0.32),
+    0 10px 20px -10px rgba(15, 15, 16, 0.18);
+}
+
+.dest-card-overlay {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(calc(var(--ry) * 1.1), calc(var(--rx) * -1.1), 0);
+}
+
+.dest-card-img {
+  transform: scale(1.02) translate3d(calc(var(--ry) * -0.55), calc(var(--rx) * 0.55), 0);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dest-card:hover .dest-card-img {
+  transform: scale(1.08) translate3d(calc(var(--ry) * -0.8), calc(var(--rx) * 0.8), 0);
+}
+
+/* Flight & Hotel Result Cards: crisp tactile elevation */
+.result-card {
+  overflow: hidden;
+  border-color: rgba(232, 229, 223, 0.95);
+  box-shadow: 0 10px 28px -12px rgba(15, 15, 16, 0.09),
+    0 2px 6px rgba(15, 15, 16, 0.03);
+}
+
+.result-card:hover {
+  border-color: rgba(15, 15, 16, 0.18);
+  box-shadow: 0 24px 48px -16px rgba(15, 15, 16, 0.18),
+    0 8px 18px -10px rgba(15, 15, 16, 0.08);
+}
+
+.hotel-rating-badge {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(calc(var(--ry) * 0.9), calc(var(--rx) * -0.9), 0);
+}
+
+.hotel-photo {
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hotel-card:hover .hotel-photo {
+  transform: scale(1.05);
+}
+
+/* Detail Modal Cards */
+.detail-card {
+  overflow: hidden;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.3s ease;
+}
+
+.detail-card:hover {
+  box-shadow: 0 18px 36px -14px rgba(15, 15, 16, 0.16);
+}
+
+/* Blog Cards: 3D tilted image window */
+.blog-card {
+  transform-style: preserve-3d;
+}
+
+.blog-img-wrap {
+  position: relative;
+  overflow: hidden;
+  transition: box-shadow 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.blog-card:hover .blog-img-wrap {
+  box-shadow: 0 26px 50px -18px rgba(15, 15, 16, 0.28);
+}
+
+.blog-img {
+  transform: scale(1.01) translate3d(calc(var(--ry) * -0.5), calc(var(--rx) * 0.5), 0);
+}
+
+.blog-card:hover .blog-img {
+  transform: scale(1.06) translate3d(calc(var(--ry) * -0.7), calc(var(--rx) * 0.7), 0);
+}
+
+.blog-tag,
+.blog-card-title {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.blog-card:hover .blog-card-title {
+  transform: translate3d(calc(var(--ry) * 0.4), calc(var(--rx) * -0.3), 0);
+}
+
+/* Trust Feature Cards: subtle floating depth tiles */
+.trust-item {
+  border-radius: 16px;
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.3s ease,
+    box-shadow 0.35s ease;
+}
+
+.trust-item:hover {
+  background-color: #FFFFFF;
+  box-shadow: 0 18px 38px -16px rgba(15, 15, 16, 0.14);
+  z-index: 2;
+}
+
+.trust-icon {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.trust-item:hover .trust-icon {
+  transform: translateY(-4px) scale(1.08);
+}
+
+/* Special Offer Banner: cinematic 3D hero plane */
+.offer-banner {
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.offer-banner:hover {
+  box-shadow: 0 30px 60px -20px rgba(15, 15, 16, 0.3);
+}
+
+.offer-bg-img {
+  transform: scale(1.03) translate3d(calc(var(--ry) * -0.9), calc(var(--rx) * 0.9), 0);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.offer-content {
+  position: relative;
+  z-index: 2;
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(calc(var(--ry) * 0.7), calc(var(--rx) * -0.7), 0);
+}
+
+/* Floating Search Pill Bar: gentle Z-focus elevation */
+.search-pill-bar {
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.search-pill-bar:focus-within {
+  transform: translateY(-3px);
+  box-shadow: 0 26px 56px -14px rgba(15, 15, 16, 0.16);
+}
+
+/* 3D Scroll Reveal Entrance */
+.reveal-3d {
+  opacity: 0;
+  transform: perspective(1100px) rotateX(6deg) translateY(22px);
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal-3d.is-visible {
+  opacity: 1;
+  transform: perspective(1100px) rotateX(0deg) translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dest-card,
+  .result-card,
+  .hotel-card,
+  .blog-card,
+  .trust-item,
+  .offer-banner,
+  .detail-card,
+  .reveal-3d {
+    transform: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+  }
+
+  .dest-card::after,
+  .result-card::after,
+  .blog-img-wrap::after,
+  .offer-banner::after,
+  .detail-card::after {
+    display: none !important;
+  }
+}
+
