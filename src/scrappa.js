@@ -110,6 +110,7 @@ function normalizeFlightItem(flight, idx, origin, destination, date, returnDate 
     stopLabel: stops === 0 ? 'Direct' : `${stops} Stop${stops > 1 ? 's' : ''}`,
     basePrice,
     currency,
+    bookingToken: flight.booking_token || flight.token || '',
     legs: legs.map((leg) => ({
       origin: leg.origin || origin,
       destination: leg.destination || destination,
@@ -213,6 +214,7 @@ function normalizeHotelItem(hotel, idx, city, checkin, checkout, adults, currenc
     baseTotalPrice,
     currency: sanitizeCurrency(detectedCurrency, currency),
     image,
+    hotelUrl: hotel.url || hotel.hotel_url || '',
   };
 }
 
@@ -347,5 +349,123 @@ export async function searchHotels({ city, checkin, checkout, adults = 2, curren
     hotels,
   };
   hotelCache.set(cacheKey, payload);
+  return payload;
+}
+
+const detailsCache = new TtlCache(CACHE_TTL_MS);
+
+export async function getHotelRoomPrices({ hotelId, hotelUrl, checkin, checkout, adults = 2, currency = 'EUR' }) {
+  const effectiveCheckout = checkout || addDaysIso(checkin, 3);
+  const cacheKey = `ht-rooms:${hotelId || hotelUrl}:${checkin}:${effectiveCheckout}:${adults}:${currency}`;
+  const cached = detailsCache.get(cacheKey);
+  if (cached) return { ...cached, cached: true };
+
+  const apiKey = requireApiKey();
+  const url = new URL('https://scrappa.co/api/booking/prices');
+  if (hotelUrl) url.searchParams.set('url', hotelUrl);
+  if (hotelId) url.searchParams.set('hotel_id', String(hotelId));
+  url.searchParams.set('checkin', checkin);
+  url.searchParams.set('checkout', effectiveCheckout);
+  url.searchParams.set('group_adults', String(adults));
+  url.searchParams.set('currency', currency);
+
+  const response = await fetchWithTimeout(url.toString(), {
+    method: 'GET',
+    headers: {
+      'x-api-key': apiKey,
+      Accept: 'application/json',
+    },
+  });
+
+  if (!response.ok) {
+    const error = new Error(`Upstream hotel room prices returned ${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
+
+  const json = await response.json();
+  const rawRooms = Array.isArray(json?.data?.rooms)
+    ? json.data.rooms
+    : Array.isArray(json?.data?.prices)
+      ? json.data.prices
+      : Array.isArray(json?.rooms)
+        ? json.rooms
+        : Array.isArray(json?.results)
+          ? json.results
+          : [];
+
+  const rooms = rawRooms.map((r, idx) => {
+    const rawTotal = parseNumericPrice(
+      r.all_inclusive_amount ??
+      r.gross_amount ??
+      r.total_price ??
+      r.price ??
+      r.amount
+    );
+    return {
+      id: r.room_id || r.id || `room-${idx}`,
+      name: r.room_name || r.name || r.title || `Room Option ${idx + 1}`,
+      mealPlan: r.meal_plan || r.board || r.breakfast || 'Room Only',
+      cancellation: r.cancellation_policy || r.refundable || 'Standard Policy',
+      price: Math.round(rawTotal),
+      currency: sanitizeCurrency(r.currency || currency, currency),
+    };
+  });
+
+  const payload = { source: 'live', cached: false, rooms };
+  detailsCache.set(cacheKey, payload);
+  return payload;
+}
+
+export async function getFlightBookingDetails({ bookingToken, origin, destination, date, currency = 'EUR' }) {
+  const cacheKey = `fl-details:${bookingToken || `${origin}-${destination}-${date}`}:${currency}`;
+  const cached = detailsCache.get(cacheKey);
+  if (cached) return { ...cached, cached: true };
+
+  const apiKey = requireApiKey();
+  const url = new URL('https://scrappa.co/api/flights/booking-details');
+  if (bookingToken) url.searchParams.set('booking_token', bookingToken);
+  if (origin) url.searchParams.set('origin', origin);
+  if (destination) url.searchParams.set('destination', destination);
+  if (date) url.searchParams.set('departure_date', date);
+  url.searchParams.set('currency', currency);
+
+  const response = await fetchWithTimeout(url.toString(), {
+    method: 'GET',
+    headers: {
+      'X-API-KEY': apiKey,
+      Accept: 'application/json',
+    },
+  });
+
+  if (!response.ok) {
+    const error = new Error(`Upstream flight booking details returned ${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
+
+  const json = await response.json();
+  const rawOptions = Array.isArray(json?.data?.booking_options)
+    ? json.data.booking_options
+    : Array.isArray(json?.booking_options)
+      ? json.booking_options
+      : Array.isArray(json?.data?.options)
+        ? json.data.options
+        : [];
+
+  const options = rawOptions.map((opt, idx) => {
+    const rawPrice = parseNumericPrice(opt.price ?? opt.total_price ?? opt.together?.price);
+    return {
+      id: `fare-${idx}`,
+      provider: opt.together?.book_with || opt.provider || opt.seller || 'Airline / Partner',
+      cabin: opt.cabin_class || opt.fare_class || 'Economy',
+      baggage: opt.baggage || opt.together?.baggage_prices?.join(', ') || 'Check baggage with concierge',
+      price: Math.round(rawPrice),
+      currency: sanitizeCurrency(opt.currency || currency, currency),
+    };
+  });
+
+  const payload = { source: 'live', cached: false, options };
+  detailsCache.set(cacheKey, payload);
   return payload;
 }

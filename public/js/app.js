@@ -333,7 +333,7 @@ function renderResults() {
 
   if (state.mode === 'flights') {
     el.resultsGrid.innerHTML = sorted
-      .map((flight) => {
+      .map((flight, idx) => {
         const { formatted } = formatPrice(flight.basePrice, flight.currency || currency);
         const isRoundTrip = Boolean(flight.returnDate);
         const tripLabel = isRoundTrip ? `Round-trip (${flight.departureDate} → ${flight.returnDate})` : `One-way (${flight.departureDate})`;
@@ -377,17 +377,24 @@ function renderResults() {
                 <span class="price-value">${escapeHtml(formatted)}</span>
                 <span class="price-caption">${isRoundTrip ? `Round-trip · ${escapeHtml(flight.departureDate)} → ${escapeHtml(flight.returnDate)}` : 'Per traveler · taxes incl.'}</span>
               </div>
-              <a href="${buildWhatsappUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">
-                Book via WhatsApp
-              </a>
+              <div class="card-actions-row">
+                <button type="button" class="btn-outline-sm flight-details-btn" data-index="${idx}">Fare &amp; Baggage</button>
+                <a href="${buildWhatsappUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">
+                  Book via WhatsApp
+                </a>
+              </div>
             </div>
           </article>
         `;
       })
       .join('');
+
+    el.resultsGrid.querySelectorAll('.flight-details-btn').forEach((btn) => {
+      btn.addEventListener('click', () => openFlightDetailsModal(sorted[Number(btn.dataset.index)]));
+    });
   } else {
     el.resultsGrid.innerHTML = sorted
-      .map((hotel) => {
+      .map((hotel, idx) => {
         const hotelCurrency = hotel.currency || currency;
         const { formatted: perNightFormatted } = formatPrice(hotel.basePricePerNight, hotelCurrency);
         const nights = hotel.nights || 1;
@@ -420,15 +427,107 @@ function renderResults() {
                   <span class="price-value">${escapeHtml(perNightFormatted)}</span>
                   <span class="price-caption">Per night · ${escapeHtml(totalFormatted)} total (${nights} nights)</span>
                 </div>
-                <a href="${buildWhatsappUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">
-                  Book via WhatsApp
-                </a>
+                <div class="card-actions-row">
+                  <button type="button" class="btn-outline-sm hotel-details-btn" data-index="${idx}">Room Prices</button>
+                  <a href="${buildWhatsappUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">
+                    Book via WhatsApp
+                  </a>
+                </div>
               </div>
             </div>
           </article>
         `;
       })
       .join('');
+
+    el.resultsGrid.querySelectorAll('.hotel-details-btn').forEach((btn) => {
+      btn.addEventListener('click', () => openHotelDetailsModal(sorted[Number(btn.dataset.index)]));
+    });
+  }
+}
+
+async function openFlightDetailsModal(flight) {
+  if (!flight) return;
+  openModal(`${flight.airline} (${flight.flightNumber}) — Fare & Baggage`, '<p>Loading live fare options...</p>');
+  try {
+    const params = new URLSearchParams({
+      bookingToken: flight.bookingToken || '',
+      origin: flight.origin,
+      destination: flight.destination,
+      date: flight.departureDate,
+      currency: state.settings.currency,
+    });
+    const res = await fetch(`/api/details/flight?${params.toString()}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Unable to load fare details');
+    const options = data.options || [];
+    if (options.length === 0) {
+      el.modalBody.innerHTML = '<p>No additional fare breakdown returned for this flight. Please message our concierge on WhatsApp for exact baggage &amp; seat options.</p>';
+      return;
+    }
+    el.modalBody.innerHTML = options
+      .map((opt) => {
+        const { formatted } = formatPrice(opt.price, opt.currency);
+        const waMsg = `Hello Wijhati! I'd like to book ${flight.airline} (${flight.flightNumber}) ${flight.origin} → ${flight.destination} on ${flight.departureDate} via ${opt.provider} (${opt.cabin}, ${opt.baggage}) at ${formatted}.`;
+        return `
+          <div class="detail-option-row">
+            <div>
+              <div class="detail-option-title">${escapeHtml(opt.provider)} · ${escapeHtml(opt.cabin)}</div>
+              <div class="detail-option-meta">${escapeHtml(opt.baggage)}</div>
+            </div>
+            <div class="card-actions-row">
+              <strong>${escapeHtml(formatted)}</strong>
+              <a href="${buildWhatsappUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="btn-whatsapp btn-whatsapp-sm">Book</a>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  } catch (err) {
+    el.modalBody.innerHTML = `<p>${escapeHtml(err.message)}</p>`;
+  }
+}
+
+async function openHotelDetailsModal(hotel) {
+  if (!hotel) return;
+  openModal(`${hotel.name} — Live Room Prices`, '<p>Loading live Booking.com room prices...</p>');
+  try {
+    const params = new URLSearchParams({
+      hotelId: hotel.id || '',
+      hotelUrl: hotel.hotelUrl || '',
+      checkin: hotel.checkin,
+      checkout: hotel.checkout,
+      adults: String(hotel.adults || 2),
+      currency: state.settings.currency,
+    });
+    const res = await fetch(`/api/details/hotel?${params.toString()}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Unable to load room prices');
+    const rooms = data.rooms || [];
+    if (rooms.length === 0) {
+      el.modalBody.innerHTML = '<p>No room breakdown returned for this property. Please message our concierge on WhatsApp for live room confirmation.</p>';
+      return;
+    }
+    el.modalBody.innerHTML = rooms
+      .map((room) => {
+        const { formatted } = formatPrice(room.price, room.currency);
+        const waMsg = `Hello Wijhati! I'd like to book "${room.name}" at ${hotel.name} (${hotel.checkin} → ${hotel.checkout}) — ${room.mealPlan}, ${room.cancellation} at ${formatted}.`;
+        return `
+          <div class="detail-option-row">
+            <div>
+              <div class="detail-option-title">${escapeHtml(room.name)}</div>
+              <div class="detail-option-meta">${escapeHtml(room.mealPlan)} · ${escapeHtml(room.cancellation)}</div>
+            </div>
+            <div class="card-actions-row">
+              <strong>${escapeHtml(formatted)}</strong>
+              <a href="${buildWhatsappUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="btn-whatsapp btn-whatsapp-sm">Book</a>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  } catch (err) {
+    el.modalBody.innerHTML = `<p>${escapeHtml(err.message)}</p>`;
   }
 }
 

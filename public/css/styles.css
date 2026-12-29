@@ -140,6 +140,58 @@ a {
   font-size: 0.8125rem;
 }
 
+.card-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-outline-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 14px;
+  border-radius: 9999px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--transition-smooth), background-color var(--transition-smooth);
+  white-space: nowrap;
+}
+
+.btn-outline-sm:hover {
+  border-color: var(--ink-primary);
+  background: #F2EFE9;
+}
+
+.detail-option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 14px;
+  margin-bottom: 12px;
+  background: var(--bg-canvas);
+}
+
+.detail-option-title {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--ink-primary);
+}
+
+.detail-option-meta {
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+  margin-top: 2px;
+}
+
 .icon-btn {
   background: transparent;
   border: 1px solid transparent;

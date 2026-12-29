@@ -4,6 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   addDaysIso,
+  getFlightBookingDetails,
+  getHotelRoomPrices,
   sanitizeAdults,
   sanitizeCity,
   sanitizeCurrency,
@@ -124,6 +126,59 @@ app.get('/api/search/hotels', async (req, res) => {
     console.error('[Hotels API Error]', err.message);
     return res.status(err.status && err.status >= 400 && err.status < 600 ? err.status : 502).json({
       error: err.message || 'Unable to fetch live hotel availability right now.',
+    });
+  }
+});
+
+app.get('/api/details/hotel', async (req, res) => {
+  const hotelId = String(req.query.hotelId || '').trim().slice(0, 80);
+  const hotelUrl = String(req.query.hotelUrl || '').trim().slice(0, 400);
+  const checkin = sanitizeDate(req.query.checkin);
+  const checkout = req.query.checkout ? sanitizeDate(req.query.checkout) : null;
+  const adults = sanitizeAdults(req.query.adults);
+  const currency = sanitizeCurrency(req.query.currency, process.env.DEFAULT_CURRENCY || 'EUR');
+
+  if (!hotelId && !hotelUrl) {
+    return res.status(400).json({ error: 'Missing hotelId or hotelUrl.' });
+  }
+  if (!checkin) {
+    return res.status(400).json({ error: 'Invalid check-in date.' });
+  }
+
+  try {
+    const data = await getHotelRoomPrices({
+      hotelId,
+      hotelUrl: hotelUrl.startsWith('https://') ? hotelUrl : '',
+      checkin,
+      checkout: checkout && checkout > checkin ? checkout : addDaysIso(checkin, 3),
+      adults,
+      currency,
+    });
+    return res.json(data);
+  } catch (err) {
+    return res.status(err.status && err.status >= 400 && err.status < 600 ? err.status : 502).json({
+      error: err.message || 'Unable to fetch room prices right now.',
+    });
+  }
+});
+
+app.get('/api/details/flight', async (req, res) => {
+  const bookingToken = String(req.query.bookingToken || '').trim().slice(0, 600);
+  const origin = sanitizeIata(req.query.origin, 'CMN');
+  const destination = sanitizeIata(req.query.destination, 'CDG');
+  const date = sanitizeDate(req.query.date);
+  const currency = sanitizeCurrency(req.query.currency, process.env.DEFAULT_CURRENCY || 'EUR');
+
+  if (!bookingToken && (!origin || !destination || !date)) {
+    return res.status(400).json({ error: 'Missing bookingToken or flight route parameters.' });
+  }
+
+  try {
+    const data = await getFlightBookingDetails({ bookingToken, origin, destination, date, currency });
+    return res.json(data);
+  } catch (err) {
+    return res.status(err.status && err.status >= 400 && err.status < 600 ? err.status : 502).json({
+      error: err.message || 'Unable to fetch flight fare details right now.',
     });
   }
 });
