@@ -74,7 +74,7 @@ export const BLOG_ARTICLES = {
     paragraphs: [
       'Every iconic Mediterranean city holds a quieter second layer just two streets behind its main boulevard. From Provençal stone lanes draped in bougainvillea to historic quarters in Madrid and Santorini, walking without an agenda reveals the true character of a place.',
       'We curate boutique properties tucked inside these walkable neighborhoods so you experience morning espresso alongside locals rather than tour buses.',
-      'Ready to explore? Tap any destination on Voyage to compare curated flights and stays in seconds.',
+      'Ready to explore? Tap any destination on Wijhati to compare curated flights and stays in seconds.',
     ],
   },
 };
@@ -83,9 +83,9 @@ export const LEGAL_DOCS = {
   privacy: {
     title: 'Privacy Policy',
     paragraphs: [
-      'Voyage — Travel More respects your privacy. Search queries are processed solely to retrieve real-time flight and hotel availability for your itinerary.',
+      'Wijhati — Travel More (www.wijhati.ma) respects your privacy. Search queries are processed solely to retrieve real-time flight and hotel availability for your itinerary.',
       'We do not process online card payments on this site. When you choose "Book via WhatsApp", your selected itinerary summary is pre-filled into a direct WhatsApp message to our travel concierge.',
-      'Agency preferences such as display currency, markup settings, and language direction are stored locally in your browser.',
+      'Agency preferences such as display currency, markup settings, and language direction are stored locally in your browser. For inquiries, contact info@wijhati.ma.',
     ],
   },
   terms: {

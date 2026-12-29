@@ -254,7 +254,26 @@ a {
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+}
+
+.lang-toggle-btn {
+  border: 1px solid var(--border-hairline);
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(8px);
+  color: var(--ink-primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: background-color var(--transition-smooth), border-color var(--transition-smooth);
+}
+
+.lang-toggle-btn:hover {
+  background: #FFFFFF;
+  border-color: var(--ink-primary);
 }
 
 /* =========================================================
@@ -1131,6 +1150,7 @@ html[dir="rtl"] .hero-gradient-wash {
 }
 
 .blog-img-wrap {
+  position: relative;
   aspect-ratio: 16 / 10;
   border-radius: 18px;
   overflow: hidden;
@@ -1143,6 +1163,26 @@ html[dir="rtl"] .hero-gradient-wash {
   height: 100%;
   object-fit: cover;
   transition: transform 0.5s ease;
+}
+
+.blog-hover-caption {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 15, 16, 0) 45%, rgba(15, 15, 16, 0.78) 100%);
+  color: #FFFFFF;
+  display: flex;
+  align-items: flex-end;
+  padding: 18px 20px;
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.blog-card:hover .blog-hover-caption,
+.blog-card:focus-visible .blog-hover-caption {
+  opacity: 1;
 }
 
 .blog-card:hover .blog-img {
@@ -1260,7 +1300,8 @@ html[dir="rtl"] .hero-gradient-wash {
   z-index: 70;
   box-shadow: -12px 0 40px rgba(15, 15, 16, 0.14);
   transform: translateX(100%);
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  visibility: hidden;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.3s;
   display: flex;
   flex-direction: column;
 }
@@ -1273,6 +1314,7 @@ html[dir="rtl"] .settings-drawer {
 
 .settings-drawer.open {
   transform: translateX(0);
+  visibility: visible;
 }
 
 .drawer-header {

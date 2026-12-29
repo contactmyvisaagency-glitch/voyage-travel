@@ -125,12 +125,17 @@ function applyLanguage() {
   // Update search submit label based on current mode
   el.searchSubmitLabel.textContent =
     state.mode === 'flights' ? dict.searchFlights : dict.searchHotels;
+
+  const langBtn = document.getElementById('lang-toggle-btn');
+  if (langBtn) {
+    langBtn.textContent = state.settings.rtl ? 'EN' : 'AR';
+  }
 }
 
 function syncFooterWhatsapp() {
   const msg = state.settings.rtl
-    ? 'مرحباً فريق Voyage، أرغب في الاستفسار عن حجز رحلة.'
-    : 'Hello Voyage concierge, I would like assistance planning a trip.';
+    ? 'مرحباً فريق وجهتي (Wijhati)، أرغب في الاستفسار عن حجز رحلة.'
+    : 'Hello Wijhati concierge, I would like assistance planning a trip.';
   el.footerWhatsappBtn.href = buildWhatsappUrl(msg);
 }
 
@@ -301,7 +306,7 @@ function renderResults() {
       .map((flight) => {
         const { formatted } = formatPrice(flight.basePrice, flight.currency || currency);
         const waMsg = [
-          `Hello Voyage! I'd like to book this flight:`,
+          `Hello Wijhati! I'd like to book this flight:`,
           `• Route: ${flight.origin} → ${flight.destination}`,
           `• Date: ${flight.departureDate}`,
           `• Airline: ${flight.airline} (${flight.flightNumber})`,
@@ -353,7 +358,7 @@ function renderResults() {
       .map((hotel) => {
         const { formatted } = formatPrice(hotel.basePricePerNight, hotel.currency || currency);
         const waMsg = [
-          `Hello Voyage! I'd like to book this hotel:`,
+          `Hello Wijhati! I'd like to book this hotel:`,
           `• Hotel: ${hotel.name}`,
           `• Location: ${hotel.area}`,
           `• Dates: ${hotel.checkin} to ${hotel.checkout}`,
@@ -542,6 +547,15 @@ function bindEvents() {
   };
   window.addEventListener('scroll', syncHeaderScroll, { passive: true });
   syncHeaderScroll();
+
+  // Quick header language toggle (AR / EN)
+  document.getElementById('lang-toggle-btn')?.addEventListener('click', () => {
+    state.settings.rtl = !state.settings.rtl;
+    el.settingRtlMode.checked = state.settings.rtl;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.settings));
+    applyLanguage();
+    syncFooterWhatsapp();
+  });
 
   // Default dates
   el.inputCheckin.value = formatDateOffset(14);
