@@ -403,6 +403,14 @@ html[dir="rtl"] .hero-gradient-wash {
   margin-top: -64px;
 }
 
+.search-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
 .search-mode-switcher {
   display: inline-flex;
   background-color: rgba(255, 255, 255, 0.94);
@@ -411,7 +419,6 @@ html[dir="rtl"] .hero-gradient-wash {
   border-radius: 9999px;
   padding: 4px;
   gap: 4px;
-  margin-bottom: 10px;
   box-shadow: 0 8px 20px -8px rgba(15, 15, 16, 0.12);
 }
 
@@ -455,8 +462,9 @@ html[dir="rtl"] .hero-gradient-wash {
   position: relative;
 }
 
+.search-field-origin,
 .search-field-dest {
-  flex: 1.35 1 0;
+  flex: 1.25 1 0;
 }
 
 .field-icon {
@@ -512,7 +520,9 @@ html[dir="rtl"] .hero-gradient-wash {
   position: absolute;
   top: calc(100% + 14px);
   left: -16px;
-  width: 280px;
+  width: 310px;
+  max-height: 280px;
+  overflow-y: auto;
   background-color: var(--bg-elevated);
   border: 1px solid var(--border-hairline);
   border-radius: 16px;

@@ -64,6 +64,7 @@ app.get('/api/search/flights', async (req, res) => {
   const origin = sanitizeIata(req.query.origin, 'TNG');
   const destination = sanitizeIata(req.query.destination, 'CDG');
   const date = sanitizeDate(req.query.date);
+  const returnDate = req.query.returnDate ? sanitizeDate(req.query.returnDate) : null;
   const currency = sanitizeCurrency(req.query.currency, process.env.DEFAULT_CURRENCY || 'EUR');
   const forceDemo = req.query.demo === 'true';
 
@@ -79,7 +80,7 @@ app.get('/api/search/flights', async (req, res) => {
   }
 
   try {
-    const data = await searchFlights({ origin, destination, date, currency, forceDemo });
+    const data = await searchFlights({ origin, destination, date, returnDate, currency, forceDemo });
     return res.json(data);
   } catch (err) {
     if (err.name === 'AbortError') {

@@ -74,30 +74,37 @@
 
       <!-- Floating Pill Search Bar -->
       <div class="container search-dock" id="search-dock">
-        <div class="search-mode-switcher" role="tablist" aria-label="Search type">
-          <button type="button" role="tab" id="tab-flights" class="mode-tab active" aria-selected="true" data-mode="flights">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
-            </svg>
-            <span data-i18n="modeFlights">Flights</span>
-          </button>
-          <button type="button" role="tab" id="tab-hotels" class="mode-tab" aria-selected="false" data-mode="hotels">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 21h18" />
-              <path d="M5 21V7l8-4v18" />
-              <path d="M19 21V11l-6-4" />
-              <path d="M9 9v.01" />
-              <path d="M9 12v.01" />
-              <path d="M9 15v.01" />
-              <path d="M9 18v.01" />
-            </svg>
-            <span data-i18n="modeHotels">Hotels</span>
-          </button>
+        <div class="search-controls-row">
+          <div class="search-mode-switcher" role="tablist" aria-label="Search type">
+            <button type="button" role="tab" id="tab-flights" class="mode-tab active" aria-selected="true" data-mode="flights">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+              </svg>
+              <span data-i18n="modeFlights">Flights</span>
+            </button>
+            <button type="button" role="tab" id="tab-hotels" class="mode-tab" aria-selected="false" data-mode="hotels">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 21h18" />
+                <path d="M5 21V7l8-4v18" />
+                <path d="M19 21V11l-6-4" />
+                <path d="M9 9v.01" />
+                <path d="M9 12v.01" />
+                <path d="M9 15v.01" />
+                <path d="M9 18v.01" />
+              </svg>
+              <span data-i18n="modeHotels">Hotels</span>
+            </button>
+          </div>
+
+          <div class="search-mode-switcher trip-type-switcher" id="trip-type-switcher" role="group" aria-label="Trip type">
+            <button type="button" id="tab-oneway" class="mode-tab active" data-trip="oneway" aria-pressed="true">One-way</button>
+            <button type="button" id="tab-roundtrip" class="mode-tab" data-trip="roundtrip" aria-pressed="false">Round-trip</button>
+          </div>
         </div>
 
         <form class="search-pill-bar" id="travel-search-form" autocomplete="off">
           <!-- Origin (Flights mode only) -->
-          <div class="search-field" id="field-origin">
+          <div class="search-field search-field-origin" id="field-origin">
             <span class="field-icon" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="3" />
@@ -106,7 +113,8 @@
             </span>
             <div class="field-input-wrap">
               <label for="input-origin" class="field-label" data-i18n="labelFrom">From</label>
-              <input type="text" id="input-origin" name="origin" value="TNG" placeholder="TNG (Tangier)" maxlength="3" class="field-control" aria-label="Origin airport IATA code" />
+              <input type="text" id="input-origin" name="origin" value="Tangier (TNG)" placeholder="City or Airport (e.g. CMN)" maxlength="45" class="field-control" aria-label="Origin city or airport" aria-expanded="false" aria-controls="origin-suggestions" />
+              <div class="autocomplete-dropdown hidden" id="origin-suggestions" role="listbox"></div>
             </div>
           </div>
 
@@ -129,7 +137,7 @@
 
           <div class="field-divider" aria-hidden="true"></div>
 
-          <!-- Check In / Departure Date -->
+          <!-- Departure / Check In Date -->
           <div class="search-field">
             <span class="field-icon" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -140,12 +148,12 @@
               </svg>
             </span>
             <div class="field-input-wrap">
-              <label for="input-checkin" class="field-label" id="label-checkin" data-i18n="labelCheckIn">Check In</label>
+              <label for="input-checkin" class="field-label" id="label-checkin">Departure</label>
               <input type="date" id="input-checkin" name="checkin" class="field-control" />
             </div>
           </div>
 
-          <!-- Optional Check Out (Hotels mode only) -->
+          <!-- Return (Round-trip) / Check Out (Hotels) -->
           <div class="field-divider hidden" id="divider-checkout" aria-hidden="true"></div>
           <div class="search-field hidden" id="field-checkout">
             <span class="field-icon" aria-hidden="true">
@@ -157,7 +165,7 @@
               </svg>
             </span>
             <div class="field-input-wrap">
-              <label for="input-checkout" class="field-label" data-i18n="labelCheckOut">Check Out</label>
+              <label for="input-checkout" class="field-label" id="label-checkout">Return</label>
               <input type="date" id="input-checkout" name="checkout" class="field-control" />
             </div>
           </div>

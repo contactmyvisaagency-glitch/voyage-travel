@@ -43,6 +43,49 @@ export const DESTINATIONS = [
   },
 ];
 
+export const AIRPORTS = [
+  // Morocco
+  { city: 'Casablanca', country: 'Morocco', airport: 'Mohammed V International', iata: 'CMN' },
+  { city: 'Marrakech', country: 'Morocco', airport: 'Menara Airport', iata: 'RAK' },
+  { city: 'Tangier', country: 'Morocco', airport: 'Ibn Battouta Airport', iata: 'TNG' },
+  { city: 'Rabat', country: 'Morocco', airport: 'Rabat-Salé Airport', iata: 'RBA' },
+  { city: 'Agadir', country: 'Morocco', airport: 'Al Massira Airport', iata: 'AGA' },
+  { city: 'Fes', country: 'Morocco', airport: 'Fes-Saïss Airport', iata: 'FEZ' },
+  { city: 'Nador', country: 'Morocco', airport: 'Nador International', iata: 'NDR' },
+  { city: 'Oujda', country: 'Morocco', airport: 'Angads Airport', iata: 'OUD' },
+  // Europe
+  { city: 'Paris', country: 'France', airport: 'Charles de Gaulle', iata: 'CDG' },
+  { city: 'Paris', country: 'France', airport: 'Orly Airport', iata: 'ORY' },
+  { city: 'Nice', country: 'France', airport: 'Côte d’Azur Airport', iata: 'NCE' },
+  { city: 'Lyon', country: 'France', airport: 'Saint-Exupéry Airport', iata: 'LYS' },
+  { city: 'Marseille', country: 'France', airport: 'Marseille Provence', iata: 'MRS' },
+  { city: 'Madrid', country: 'Spain', airport: 'Adolfo Suárez Barajas', iata: 'MAD' },
+  { city: 'Barcelona', country: 'Spain', airport: 'El Prat Airport', iata: 'BCN' },
+  { city: 'Malaga', country: 'Spain', airport: 'Málaga-Costa del Sol', iata: 'AGP' },
+  { city: 'London', country: 'United Kingdom', airport: 'Heathrow Airport', iata: 'LHR' },
+  { city: 'London', country: 'United Kingdom', airport: 'Gatwick Airport', iata: 'LGW' },
+  { city: 'Rome', country: 'Italy', airport: 'Fiumicino Airport', iata: 'FCO' },
+  { city: 'Milan', country: 'Italy', airport: 'Malpensa Airport', iata: 'MXP' },
+  { city: 'Amsterdam', country: 'Netherlands', airport: 'Schiphol Airport', iata: 'AMS' },
+  { city: 'Brussels', country: 'Belgium', airport: 'Brussels Airport', iata: 'BRU' },
+  { city: 'Frankfurt', country: 'Germany', airport: 'Frankfurt Airport', iata: 'FRA' },
+  { city: 'Lisbon', country: 'Portugal', airport: 'Humberto Delgado', iata: 'LIS' },
+  { city: 'Santorini', country: 'Greece', airport: 'Santorini National', iata: 'JTR' },
+  { city: 'Athens', country: 'Greece', airport: 'Athens International', iata: 'ATH' },
+  { city: 'Geneva', country: 'Switzerland', airport: 'Geneva Airport', iata: 'GVA' },
+  { city: 'Zurich', country: 'Switzerland', airport: 'Zurich Airport', iata: 'ZRH' },
+  // Middle East, Turkey & North America
+  { city: 'Istanbul', country: 'Turkey', airport: 'Istanbul Airport', iata: 'IST' },
+  { city: 'Dubai', country: 'UAE', airport: 'Dubai International', iata: 'DXB' },
+  { city: 'Abu Dhabi', country: 'UAE', airport: 'Zayed International', iata: 'AUH' },
+  { city: 'Doha', country: 'Qatar', airport: 'Hamad International', iata: 'DOH' },
+  { city: 'Riyadh', country: 'Saudi Arabia', airport: 'King Khalid International', iata: 'RUH' },
+  { city: 'Jeddah', country: 'Saudi Arabia', airport: 'King Abdulaziz International', iata: 'JED' },
+  { city: 'Cairo', country: 'Egypt', airport: 'Cairo International', iata: 'CAI' },
+  { city: 'New York', country: 'USA', airport: 'John F. Kennedy', iata: 'JFK' },
+  { city: 'Montreal', country: 'Canada', airport: 'Trudeau International', iata: 'YUL' },
+];
+
 export const BLOG_ARTICLES = {
   maldives: {
     id: 'maldives',

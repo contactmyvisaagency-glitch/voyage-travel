@@ -1,9 +1,10 @@
-import { BLOG_ARTICLES, DESTINATIONS, I18N, LEGAL_DOCS } from './data.js';
+import { AIRPORTS, BLOG_ARTICLES, DESTINATIONS, I18N, LEGAL_DOCS } from './data.js';
 
 const STORAGE_KEY = 'voyage_agency_settings_v1';
 
 const state = {
   mode: 'flights', // 'flights' | 'hotels'
+  tripType: 'oneway', // 'oneway' | 'roundtrip'
   sort: 'cheapest', // 'cheapest' | 'best'
   results: [],
   lastQuery: null,
@@ -20,15 +21,21 @@ const state = {
 const el = {
   tabFlights: document.getElementById('tab-flights'),
   tabHotels: document.getElementById('tab-hotels'),
+  tripTypeSwitcher: document.getElementById('trip-type-switcher'),
+  tabOneWay: document.getElementById('tab-oneway'),
+  tabRoundTrip: document.getElementById('tab-roundtrip'),
   searchForm: document.getElementById('travel-search-form'),
   fieldOrigin: document.getElementById('field-origin'),
   dividerOrigin: document.getElementById('divider-origin'),
   inputOrigin: document.getElementById('input-origin'),
+  originSuggestions: document.getElementById('origin-suggestions'),
   inputDestination: document.getElementById('input-destination'),
   destSuggestions: document.getElementById('destination-suggestions'),
+  labelCheckin: document.getElementById('label-checkin'),
   inputCheckin: document.getElementById('input-checkin'),
   fieldCheckout: document.getElementById('field-checkout'),
   dividerCheckout: document.getElementById('divider-checkout'),
+  labelCheckout: document.getElementById('label-checkout'),
   inputCheckout: document.getElementById('input-checkout'),
   inputTravelers: document.getElementById('input-travelers'),
   searchSubmitLabel: document.getElementById('search-submit-label'),
@@ -161,6 +168,21 @@ async function initSettings() {
   syncFooterWhatsapp();
 }
 
+function syncDateVisibility() {
+  const isFlights = state.mode === 'flights';
+  const showSecondDate = !isFlights || state.tripType === 'roundtrip';
+
+  el.fieldCheckout.classList.toggle('hidden', !showSecondDate);
+  el.dividerCheckout.classList.toggle('hidden', !showSecondDate);
+
+  if (el.labelCheckin) {
+    el.labelCheckin.textContent = isFlights ? 'Departure' : 'Check In';
+  }
+  if (el.labelCheckout) {
+    el.labelCheckout.textContent = isFlights ? 'Return' : 'Check Out';
+  }
+}
+
 function setMode(mode) {
   state.mode = mode;
   const isFlights = mode === 'flights';
@@ -170,63 +192,94 @@ function setMode(mode) {
   el.tabHotels.classList.toggle('active', !isFlights);
   el.tabHotels.setAttribute('aria-selected', String(!isFlights));
 
+  el.tripTypeSwitcher?.classList.toggle('hidden', !isFlights);
   el.fieldOrigin.classList.toggle('hidden', !isFlights);
   el.dividerOrigin.classList.toggle('hidden', !isFlights);
-  el.fieldCheckout.classList.toggle('hidden', isFlights);
-  el.dividerCheckout.classList.toggle('hidden', isFlights);
+
+  syncDateVisibility();
 
   const dict = I18N.en;
   el.searchSubmitLabel.textContent = isFlights ? dict.searchFlights : dict.searchHotels;
 }
 
-function resolveDestinationQuery(rawInput) {
-  const value = rawInput.trim();
-  const match = DESTINATIONS.find(
-    (d) =>
-      d.city.toLowerCase() === value.toLowerCase() ||
-      d.iata.toLowerCase() === value.toLowerCase() ||
-      `${d.city} (${d.iata})`.toLowerCase() === value.toLowerCase()
+function setTripType(tripType) {
+  state.tripType = tripType;
+  const isRound = tripType === 'roundtrip';
+  el.tabOneWay?.classList.toggle('active', !isRound);
+  el.tabOneWay?.setAttribute('aria-pressed', String(!isRound));
+  el.tabRoundTrip?.classList.toggle('active', isRound);
+  el.tabRoundTrip?.setAttribute('aria-pressed', String(isRound));
+  syncDateVisibility();
+}
+
+function resolveAirportQuery(rawInput, fallback = { city: 'Paris', iata: 'CDG', country: 'France' }) {
+  const value = (rawInput || '').trim();
+  if (!value) return fallback;
+
+  const parenMatch = value.match(/\(([A-Za-z]{3})\)/);
+  if (parenMatch) {
+    const code = parenMatch[1].toUpperCase();
+    const byCode = AIRPORTS.find((a) => a.iata === code);
+    if (byCode) return byCode;
+    return { city: value.replace(/\s*\([A-Za-z]{3}\)\s*/, '').trim() || code, iata: code, country: '' };
+  }
+
+  const lower = value.toLowerCase();
+  const match = AIRPORTS.find(
+    (a) =>
+      a.iata.toLowerCase() === lower ||
+      a.city.toLowerCase() === lower ||
+      a.airport.toLowerCase() === lower
   );
   if (match) return match;
 
   if (/^[A-Za-z]{3}$/.test(value)) {
     return { city: value.toUpperCase(), iata: value.toUpperCase(), country: '' };
   }
-  return { city: value || 'Paris', iata: 'CDG', country: '' };
+
+  const partial = AIRPORTS.find(
+    (a) => a.city.toLowerCase().includes(lower) || a.airport.toLowerCase().includes(lower)
+  );
+  if (partial) return partial;
+
+  return { city: value, iata: fallback.iata, country: '' };
 }
 
-function renderAutocomplete(filterText = '') {
+function renderAirportDropdown(inputEl, dropdownEl, filterText = '') {
   const q = filterText.trim().toLowerCase();
-  const matches = DESTINATIONS.filter(
-    (d) =>
-      !q ||
-      d.city.toLowerCase().includes(q) ||
-      d.country.toLowerCase().includes(q) ||
-      d.iata.toLowerCase().includes(q)
+  // Avoid filtering out everything if input already has "City (IATA)" format
+  const effectiveQ = /\([A-Za-z]{3}\)$/.test(filterText.trim()) ? '' : q;
+  const matches = AIRPORTS.filter(
+    (a) =>
+      !effectiveQ ||
+      a.city.toLowerCase().includes(effectiveQ) ||
+      a.country.toLowerCase().includes(effectiveQ) ||
+      a.airport.toLowerCase().includes(effectiveQ) ||
+      a.iata.toLowerCase().includes(effectiveQ)
   );
 
   if (matches.length === 0) {
-    el.destSuggestions.classList.add('hidden');
-    el.inputDestination.setAttribute('aria-expanded', 'false');
+    dropdownEl.classList.add('hidden');
+    inputEl.setAttribute('aria-expanded', 'false');
     return;
   }
 
-  el.destSuggestions.innerHTML = matches
+  dropdownEl.innerHTML = matches
     .map(
-      (d) => `
-      <button type="button" class="autocomplete-item" role="option" data-city="${escapeHtml(d.city)}" data-iata="${escapeHtml(d.iata)}">
+      (a) => `
+      <button type="button" class="autocomplete-item" role="option" data-city="${escapeHtml(a.city)}" data-iata="${escapeHtml(a.iata)}">
         <div>
-          <div class="ac-city">${escapeHtml(d.city)}</div>
-          <div class="ac-country">${escapeHtml(d.country)}</div>
+          <div class="ac-city">${escapeHtml(a.city)} — ${escapeHtml(a.country)}</div>
+          <div class="ac-country">${escapeHtml(a.airport)}</div>
         </div>
-        <span class="ac-code">${escapeHtml(d.iata)}</span>
+        <span class="ac-code">${escapeHtml(a.iata)}</span>
       </button>
     `
     )
     .join('');
 
-  el.destSuggestions.classList.remove('hidden');
-  el.inputDestination.setAttribute('aria-expanded', 'true');
+  dropdownEl.classList.remove('hidden');
+  inputEl.setAttribute('aria-expanded', 'true');
 }
 
 function renderSkeletons() {
@@ -293,10 +346,12 @@ function renderResults() {
     el.resultsGrid.innerHTML = sorted
       .map((flight) => {
         const { formatted } = formatPrice(flight.basePrice, flight.currency || currency);
+        const isRoundTrip = Boolean(flight.returnDate);
+        const tripLabel = isRoundTrip ? `Round-trip (${flight.departureDate} → ${flight.returnDate})` : `One-way (${flight.departureDate})`;
         const waMsg = [
           `Hello Wijhati! I'd like to book this flight:`,
+          `• Trip: ${tripLabel}`,
           `• Route: ${flight.origin} → ${flight.destination}`,
-          `• Date: ${flight.departureDate}`,
           `• Airline: ${flight.airline} (${flight.flightNumber})`,
           `• Time: ${flight.departureTime} - ${flight.arrivalTime} (${flight.stopLabel})`,
           `• Travelers: ${travelersText}`,
@@ -308,7 +363,7 @@ function renderResults() {
             <div class="flight-card-top">
               <div class="airline-info">
                 <span class="airline-name">${escapeHtml(flight.airline)}</span>
-                <span class="flight-number">${escapeHtml(flight.flightNumber)}</span>
+                <span class="flight-number">${escapeHtml(flight.flightNumber)} · ${isRoundTrip ? 'Round-trip' : 'One-way'}</span>
               </div>
               <span class="stops-badge ${flight.stops === 0 ? 'direct' : ''}">${escapeHtml(flight.stopLabel)}</span>
             </div>
@@ -331,7 +386,7 @@ function renderResults() {
             <div class="result-card-footer">
               <div class="price-stack">
                 <span class="price-value">${escapeHtml(formatted)}</span>
-                <span class="price-caption">Per traveler · taxes incl.</span>
+                <span class="price-caption">${isRoundTrip ? `Round-trip · ${escapeHtml(flight.departureDate)} → ${escapeHtml(flight.returnDate)}` : 'Per traveler · taxes incl.'}</span>
               </div>
               <a href="${buildWhatsappUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">
                 Book via WhatsApp
@@ -385,10 +440,12 @@ function renderResults() {
 }
 
 async function executeSearch() {
-  const dest = resolveDestinationQuery(el.inputDestination.value || 'Paris');
-  const origin = (el.inputOrigin.value || 'TNG').trim().toUpperCase();
+  const originObj = resolveAirportQuery(el.inputOrigin.value, { city: 'Tangier', iata: 'TNG', country: 'Morocco' });
+  const dest = resolveAirportQuery(el.inputDestination.value || 'Paris', { city: 'Paris', iata: 'CDG', country: 'France' });
+  const origin = originObj.iata;
   const checkin = el.inputCheckin.value || formatDateOffset(14);
   const checkout = el.inputCheckout.value || formatDateOffset(17);
+  const isRoundTrip = state.mode === 'flights' && state.tripType === 'roundtrip';
   const selectedOpt = el.inputTravelers.selectedOptions[0];
   const adults = selectedOpt?.dataset.adults || '2';
   const currency = state.settings.currency;
@@ -401,8 +458,11 @@ async function executeSearch() {
     let url = '';
     if (state.mode === 'flights') {
       el.resultsTitle.textContent = `Flights: ${origin} → ${dest.city} (${dest.iata})`;
-      el.resultsSubtitle.textContent = `${checkin} · ${el.inputTravelers.value}`;
-      url = `/api/search/flights?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest.iata)}&date=${encodeURIComponent(checkin)}&currency=${encodeURIComponent(currency)}${demoParam}`;
+      el.resultsSubtitle.textContent = isRoundTrip
+        ? `Round-trip · ${checkin} → ${checkout} · ${el.inputTravelers.value}`
+        : `One-way · ${checkin} · ${el.inputTravelers.value}`;
+      const returnParam = isRoundTrip ? `&returnDate=${encodeURIComponent(checkout)}` : '';
+      url = `/api/search/flights?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest.iata)}&date=${encodeURIComponent(checkin)}${returnParam}&currency=${encodeURIComponent(currency)}${demoParam}`;
     } else {
       el.resultsTitle.textContent = `Hotels in ${dest.city}`;
       el.resultsSubtitle.textContent = `${checkin} to ${checkout} · ${el.inputTravelers.value}`;
@@ -520,7 +580,7 @@ function openAllArticlesModal() {
         .join('')}
     </div>
   `;
-  openModal('Voyage Travel Journal', html);
+  openModal('Wijhati Travel Journal', html);
 
   el.modalBody.querySelectorAll('.open-single-article').forEach((btn) => {
     btn.addEventListener('click', () => openArticleModal(btn.dataset.articleId));
@@ -540,20 +600,34 @@ function bindEvents() {
   el.inputCheckin.value = formatDateOffset(14);
   el.inputCheckout.value = formatDateOffset(17);
 
-  // Mode switcher
+  // Mode & Trip-Type switchers
   el.tabFlights.addEventListener('click', () => setMode('flights'));
   el.tabHotels.addEventListener('click', () => setMode('hotels'));
+  el.tabOneWay?.addEventListener('click', () => setTripType('oneway'));
+  el.tabRoundTrip?.addEventListener('click', () => setTripType('roundtrip'));
 
   // Search form submit
   el.searchForm.addEventListener('submit', (e) => {
     e.preventDefault();
+    el.originSuggestions?.classList.add('hidden');
     el.destSuggestions.classList.add('hidden');
     executeSearch();
   });
 
-  // Autocomplete
-  el.inputDestination.addEventListener('focus', () => renderAutocomplete(el.inputDestination.value));
-  el.inputDestination.addEventListener('input', () => renderAutocomplete(el.inputDestination.value));
+  // Origin Airport Autocomplete
+  el.inputOrigin.addEventListener('focus', () => renderAirportDropdown(el.inputOrigin, el.originSuggestions, el.inputOrigin.value));
+  el.inputOrigin.addEventListener('input', () => renderAirportDropdown(el.inputOrigin, el.originSuggestions, el.inputOrigin.value));
+  el.originSuggestions?.addEventListener('click', (e) => {
+    const item = e.target.closest('.autocomplete-item');
+    if (!item) return;
+    el.inputOrigin.value = `${item.dataset.city} (${item.dataset.iata})`;
+    el.originSuggestions.classList.add('hidden');
+    el.inputOrigin.setAttribute('aria-expanded', 'false');
+  });
+
+  // Destination Airport Autocomplete
+  el.inputDestination.addEventListener('focus', () => renderAirportDropdown(el.inputDestination, el.destSuggestions, el.inputDestination.value));
+  el.inputDestination.addEventListener('input', () => renderAirportDropdown(el.inputDestination, el.destSuggestions, el.inputDestination.value));
 
   el.destSuggestions.addEventListener('click', (e) => {
     const item = e.target.closest('.autocomplete-item');
@@ -564,6 +638,10 @@ function bindEvents() {
   });
 
   document.addEventListener('click', (e) => {
+    if (!e.target.closest('.search-field-origin')) {
+      el.originSuggestions?.classList.add('hidden');
+      el.inputOrigin.setAttribute('aria-expanded', 'false');
+    }
     if (!e.target.closest('.search-field-dest')) {
       el.destSuggestions.classList.add('hidden');
       el.inputDestination.setAttribute('aria-expanded', 'false');

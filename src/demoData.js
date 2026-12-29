@@ -19,9 +19,10 @@ function convertPrice(eurAmount, currency = 'EUR') {
   return Math.round(eurAmount * rate);
 }
 
-export function getDemoFlights({ origin, destination, date, currency = 'EUR' }) {
+export function getDemoFlights({ origin, destination, date, returnDate = null, currency = 'EUR' }) {
   const destMeta = CITY_CATALOG[destination] || { city: destination, country: '' };
   const routeSeed = `${origin}-${destination}-${date}`;
+  const isRoundTrip = Boolean(returnDate);
   const templates = [
     {
       airline: 'Air France',
@@ -83,32 +84,37 @@ export function getDemoFlights({ origin, destination, date, currency = 'EUR' }) 
     templates[0] = { airline: 'Royal Air Maroc', flightNumber: 'AT 401', depTime: '07:50', arrTime: '09:10', durationMinutes: 80, stops: 0, baseEur: 88 };
   }
 
-  return templates.map((t, idx) => ({
-    id: `demo-fl-${routeSeed}-${idx}`,
-    airline: t.airline,
-    flightNumber: t.flightNumber,
-    origin,
-    destination,
-    destinationCity: destMeta.city,
-    departureDate: date,
-    departureTime: t.depTime,
-    arrivalTime: t.arrTime,
-    durationMinutes: t.durationMinutes,
-    stops: t.stops,
-    stopLabel: t.stops === 0 ? 'Direct' : `${t.stops} Stop${t.stopCity ? ` · ${t.stopCity}` : ''}`,
-    basePrice: convertPrice(t.baseEur, currency),
-    currency,
-    legs: [
-      {
-        origin,
-        destination,
-        airline: t.airline,
-        flightNumber: t.flightNumber,
-        departureTime: t.depTime,
-        arrivalTime: t.arrTime,
-      },
-    ],
-  }));
+  return templates.map((t, idx) => {
+    const tripMultiplier = isRoundTrip ? 1.85 : 1;
+    return {
+      id: `demo-fl-${routeSeed}-${idx}`,
+      airline: t.airline,
+      flightNumber: t.flightNumber,
+      origin,
+      destination,
+      destinationCity: destMeta.city,
+      departureDate: date,
+      returnDate: isRoundTrip ? returnDate : null,
+      tripType: isRoundTrip ? 'roundtrip' : 'oneway',
+      departureTime: t.depTime,
+      arrivalTime: t.arrTime,
+      durationMinutes: t.durationMinutes,
+      stops: t.stops,
+      stopLabel: t.stops === 0 ? 'Direct' : `${t.stops} Stop${t.stopCity ? ` · ${t.stopCity}` : ''}`,
+      basePrice: convertPrice(Math.round(t.baseEur * tripMultiplier), currency),
+      currency,
+      legs: [
+        {
+          origin,
+          destination,
+          airline: t.airline,
+          flightNumber: t.flightNumber,
+          departureTime: t.depTime,
+          arrivalTime: t.arrTime,
+        },
+      ],
+    };
+  });
 }
 
 const HOTEL_CATALOG = {

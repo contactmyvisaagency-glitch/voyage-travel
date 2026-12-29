@@ -160,8 +160,8 @@ function normalizeHotelItem(hotel, idx, city, checkin, checkout, adults, currenc
   };
 }
 
-export async function searchFlights({ origin, destination, date, currency = 'EUR', forceDemo = false }) {
-  const cacheKey = `${origin}:${destination}:${date}:${currency}:${forceDemo ? 'demo' : 'live'}`;
+export async function searchFlights({ origin, destination, date, returnDate = null, currency = 'EUR', forceDemo = false }) {
+  const cacheKey = `${origin}:${destination}:${date}:${returnDate || 'oneway'}:${currency}:${forceDemo ? 'demo' : 'live'}`;
   const cached = flightCache.get(cacheKey);
   if (cached) {
     return { ...cached, cached: true };
@@ -169,11 +169,11 @@ export async function searchFlights({ origin, destination, date, currency = 'EUR
 
   const apiKey = process.env.SCRAPPA_API_KEY?.trim();
   if (!apiKey || forceDemo) {
-    const results = getDemoFlights({ origin, destination, date, currency });
+    const results = getDemoFlights({ origin, destination, date, returnDate, currency });
     const payload = {
       source: 'demo',
       cached: false,
-      query: { origin, destination, date, currency },
+      query: { origin, destination, date, returnDate, currency },
       flights: results,
     };
     flightCache.set(cacheKey, payload);
