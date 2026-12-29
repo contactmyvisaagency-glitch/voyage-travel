@@ -1017,7 +1017,8 @@ input[type="date"].field-control::-webkit-calendar-picker-indicator {
   position: absolute;
   top: calc(100% + 14px);
   left: -16px;
-  width: 310px;
+  width: min(310px, calc(100vw - 48px));
+  max-width: calc(100vw - 48px);
   max-height: 280px;
   overflow-y: auto;
   background-color: var(--bg-elevated);
@@ -1025,7 +1026,7 @@ input[type="date"].field-control::-webkit-calendar-picker-indicator {
   border-radius: 16px;
   box-shadow: var(--shadow-search);
   padding: 6px;
-  z-index: 30;
+  z-index: 60;
 }
 
 .autocomplete-item {
@@ -1033,6 +1034,7 @@ input[type="date"].field-control::-webkit-calendar-picker-indicator {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding: 10px 12px;
   border: none;
   background: transparent;
@@ -1040,6 +1042,11 @@ input[type="date"].field-control::-webkit-calendar-picker-indicator {
   cursor: pointer;
   text-align: start;
   transition: background-color 0.15s ease;
+}
+
+.autocomplete-item > div {
+  min-width: 0;
+  flex: 1;
 }
 
 .autocomplete-item:hover,
@@ -1052,14 +1059,21 @@ input[type="date"].field-control::-webkit-calendar-picker-indicator {
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ac-country {
   font-size: 0.75rem;
   color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ac-code {
+  flex-shrink: 0;
   font-size: 0.75rem;
   font-weight: 700;
   color: var(--ink-secondary);
@@ -2154,9 +2168,32 @@ html[dir="rtl"] .settings-drawer {
   }
 
   .search-field {
+    position: relative;
     flex: 1 1 100%;
     padding-bottom: 10px;
     border-bottom: 1px solid var(--border-hairline);
+  }
+
+  .field-input-wrap {
+    position: static;
+  }
+
+  .autocomplete-dropdown {
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-width: 100%;
+    top: calc(100% + 4px);
+    z-index: 90;
+  }
+
+  .swap-airports-btn {
+    align-self: flex-end;
+    margin: -26px 0 -22px;
+    position: relative;
+    z-index: 5;
+    background: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(15, 15, 16, 0.08);
   }
 
   .search-field:last-of-type {
@@ -2226,8 +2263,9 @@ html[dir="rtl"] .settings-drawer {
 
   .travelers-popover {
     left: 0;
-    right: auto;
+    right: 0;
     width: 100%;
+    top: calc(100% + 4px);
   }
 }
 
