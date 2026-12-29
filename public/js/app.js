@@ -14,7 +14,6 @@ const state = {
     currency: 'EUR',
     markupPercent: 10,
     demoMode: true,
-    rtl: false,
   },
 };
 
@@ -58,7 +57,6 @@ const el = {
   settingCurrency: document.getElementById('setting-currency'),
   settingMarkup: document.getElementById('setting-markup'),
   settingDemoMode: document.getElementById('setting-demo-mode'),
-  settingRtlMode: document.getElementById('setting-rtl-mode'),
   saveSettingsBtn: document.getElementById('save-settings-btn'),
 
   modalBackdrop: document.getElementById('modal-backdrop'),
@@ -106,11 +104,10 @@ function buildWhatsappUrl(message) {
 }
 
 function applyLanguage() {
-  const lang = state.settings.rtl ? 'ar' : 'en';
-  document.documentElement.lang = lang;
-  document.documentElement.dir = state.settings.rtl ? 'rtl' : 'ltr';
+  document.documentElement.lang = 'en';
+  document.documentElement.dir = 'ltr';
 
-  const dict = I18N[lang];
+  const dict = I18N.en;
   document.querySelectorAll('[data-i18n]').forEach((node) => {
     const key = node.getAttribute('data-i18n');
     if (dict[key]) {
@@ -122,20 +119,12 @@ function applyLanguage() {
     }
   });
 
-  // Update search submit label based on current mode
   el.searchSubmitLabel.textContent =
     state.mode === 'flights' ? dict.searchFlights : dict.searchHotels;
-
-  const langBtn = document.getElementById('lang-toggle-btn');
-  if (langBtn) {
-    langBtn.textContent = state.settings.rtl ? 'EN' : 'AR';
-  }
 }
 
 function syncFooterWhatsapp() {
-  const msg = state.settings.rtl
-    ? 'مرحباً فريق وجهتي (Wijhati)، أرغب في الاستفسار عن حجز رحلة.'
-    : 'Hello Wijhati concierge, I would like assistance planning a trip.';
+  const msg = 'Hello Wijhati concierge, I would like assistance planning a trip.';
   el.footerWhatsappBtn.href = buildWhatsappUrl(msg);
 }
 
@@ -167,7 +156,6 @@ async function initSettings() {
   el.settingCurrency.value = state.settings.currency;
   el.settingMarkup.value = state.settings.markupPercent;
   el.settingDemoMode.checked = state.settings.demoMode;
-  el.settingRtlMode.checked = state.settings.rtl;
 
   applyLanguage();
   syncFooterWhatsapp();
@@ -187,7 +175,7 @@ function setMode(mode) {
   el.fieldCheckout.classList.toggle('hidden', isFlights);
   el.dividerCheckout.classList.toggle('hidden', isFlights);
 
-  const dict = I18N[state.settings.rtl ? 'ar' : 'en'];
+  const dict = I18N.en;
   el.searchSubmitLabel.textContent = isFlights ? dict.searchFlights : dict.searchHotels;
 }
 
@@ -548,15 +536,6 @@ function bindEvents() {
   window.addEventListener('scroll', syncHeaderScroll, { passive: true });
   syncHeaderScroll();
 
-  // Quick header language toggle (AR / EN)
-  document.getElementById('lang-toggle-btn')?.addEventListener('click', () => {
-    state.settings.rtl = !state.settings.rtl;
-    el.settingRtlMode.checked = state.settings.rtl;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.settings));
-    applyLanguage();
-    syncFooterWhatsapp();
-  });
-
   // Default dates
   el.inputCheckin.value = formatDateOffset(14);
   el.inputCheckout.value = formatDateOffset(17);
@@ -679,7 +658,6 @@ function bindEvents() {
     state.settings.markupPercent =
       Number.isFinite(rawMarkup) && rawMarkup >= 0 && rawMarkup <= 100 ? rawMarkup : 10;
     state.settings.demoMode = el.settingDemoMode.checked;
-    state.settings.rtl = el.settingRtlMode.checked;
 
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state.settings));
     applyLanguage();
