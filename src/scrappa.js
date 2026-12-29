@@ -202,7 +202,7 @@ function normalizeHotelItem(hotel, idx, city, checkin, checkout, adults, currenc
   return {
     id: hotel.hotel_id || hotel.id || `scrappa-ht-${idx}`,
     name: hotel.hotel_name || hotel.name || `Luxury Stay ${city}`,
-    area: hotel.district || hotel.address || hotel.city || city,
+    area: hotel.location || hotel.district || hotel.address || hotel.city || city,
     city,
     checkin,
     checkout,
@@ -356,14 +356,19 @@ const detailsCache = new TtlCache(CACHE_TTL_MS);
 
 export async function getHotelRoomPrices({ hotelId, hotelUrl, checkin, checkout, adults = 2, currency = 'EUR' }) {
   const effectiveCheckout = checkout || addDaysIso(checkin, 3);
-  const cacheKey = `ht-rooms:${hotelId || hotelUrl}:${checkin}:${effectiveCheckout}:${adults}:${currency}`;
+  const cacheKey = `ht-rooms:${hotelUrl || hotelId}:${checkin}:${effectiveCheckout}:${adults}:${currency}`;
   const cached = detailsCache.get(cacheKey);
   if (cached) return { ...cached, cached: true };
 
+  if (!hotelUrl) {
+    const error = new Error('Booking.com property URL was not available for this hotel. Please message our concierge on WhatsApp.');
+    error.status = 400;
+    throw error;
+  }
+
   const apiKey = requireApiKey();
-  const url = new URL('https://scrappa.co/api/booking/prices');
-  if (hotelUrl) url.searchParams.set('url', hotelUrl);
-  if (hotelId) url.searchParams.set('hotel_id', String(hotelId));
+  const url = new URL('https://scrappa.co/api/booking/rooms');
+  url.searchParams.set('url', hotelUrl);
   url.searchParams.set('checkin', checkin);
   url.searchParams.set('checkout', effectiveCheckout);
   url.searchParams.set('group_adults', String(adults));
@@ -386,8 +391,8 @@ export async function getHotelRoomPrices({ hotelId, hotelUrl, checkin, checkout,
   const json = await response.json();
   const rawRooms = Array.isArray(json?.data?.rooms)
     ? json.data.rooms
-    : Array.isArray(json?.data?.prices)
-      ? json.data.prices
+    : Array.isArray(json?.data?.results)
+      ? json.data.results
       : Array.isArray(json?.rooms)
         ? json.rooms
         : Array.isArray(json?.results)
@@ -405,8 +410,8 @@ export async function getHotelRoomPrices({ hotelId, hotelUrl, checkin, checkout,
     return {
       id: r.room_id || r.id || `room-${idx}`,
       name: r.room_name || r.name || r.title || `Room Option ${idx + 1}`,
-      mealPlan: r.meal_plan || r.board || r.breakfast || 'Room Only',
-      cancellation: r.cancellation_policy || r.refundable || 'Standard Policy',
+      mealPlan: r.meal_plan || r.board || r.breakfast || 'Standard Board',
+      cancellation: r.cancellation_policy || r.refundable || 'See Booking.com policy',
       price: Math.round(rawTotal),
       currency: sanitizeCurrency(r.currency || currency, currency),
     };
