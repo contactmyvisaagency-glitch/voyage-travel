@@ -1419,12 +1419,16 @@ function bindEvents() {
 
   el.viewAllDestBtn.addEventListener('click', openAllDestinationsModal);
 
-  // Special Offer CTA
+  // Special Offer CTA — open booking details modal with Pack Voyage summary
   el.offerBookBtn.addEventListener('click', () => {
-    const url = buildWhatsappUrl(
-      'Hello Voyage! I would like to claim the 30% Off seasonal offer on my next trip.'
-    );
-    window.open(url, '_blank', 'noopener,noreferrer');
+    const packSummary = [
+      '• Offer: Pack Voyage — Schengen Visa File',
+      '• Price: 500 DH',
+      '• Included 1: 6-Month Travel Insurance',
+      '• Included 2: Flight Reservation',
+      '• Included 3: Hotel Reservation',
+    ].join('\n');
+    openBookingModal(packSummary, false, true);
   });
 
   // eVisa Services Grid & Region Filters

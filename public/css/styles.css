@@ -3192,6 +3192,29 @@ body {
   }
 }
 
+/* Special Offer Included Feature Pills */
+.offer-features-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -6px 0 22px;
+}
+
+.offer-feature-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #FFFFFF;
+  background: rgba(15, 15, 16, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  padding: 6px 13px;
+  border-radius: 9999px;
+}
+
+
 
 
 
