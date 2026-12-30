@@ -2266,12 +2266,17 @@ html[dir="rtl"] .settings-drawer {
     padding-bottom: 64px;
   }
 
+  .hero-bg-img {
+    object-position: 54% 50%;
+  }
+
   .hero-gradient-wash {
     background: linear-gradient(
-      180deg,
-      rgba(248, 236, 234, 0.95) 0%,
-      rgba(248, 236, 234, 0.86) 58%,
-      rgba(248, 236, 234, 0.52) 100%
+      90deg,
+      rgba(250, 249, 247, 0.72) 0%,
+      rgba(250, 249, 247, 0.36) 46%,
+      rgba(250, 249, 247, 0.06) 76%,
+      rgba(250, 249, 247, 0) 100%
     );
   }
 
