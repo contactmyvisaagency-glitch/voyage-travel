@@ -319,8 +319,10 @@ export async function searchDuffelFlights({ origin, destination, date, returnDat
   const rawOffers = Array.isArray(json?.data?.offers) ? json.data.offers : [];
   const flights = groupOffersIntoFlights(rawOffers, cleanOrigin, cleanDest, cleanDate, cleanReturn);
 
+  const isLiveToken = process.env.DUFFEL_API_TOKEN?.trim().startsWith('duffel_live_');
   const payload = {
     source: 'duffel',
+    liveMode: Boolean(isLiveToken && flights.every((f) => f.liveMode !== false)),
     cached: false,
     query: { origin: cleanOrigin, destination: cleanDest, date: cleanDate, returnDate: cleanReturn, adults: cleanAdults, children: cleanChildren },
     flights,
@@ -548,8 +550,12 @@ export async function searchDuffelHotels({ city, checkin, checkout, adults = 2, 
         adults: cleanAdults,
         children: cleanChildren,
         rooms: cleanRooms,
-        rating: Number(acc.review_score || acc.rating || 8.5),
-        reviews: Number(acc.ratings_count || 100),
+        rating: Number.isFinite(Number(acc.review_score || acc.rating)) && Number(acc.review_score || acc.rating) > 0
+          ? Number(acc.review_score || acc.rating)
+          : null,
+        reviews: Number.isFinite(Number(acc.ratings_count)) && Number(acc.ratings_count) > 0
+          ? Number(acc.ratings_count)
+          : null,
         basePricePerNight: perNight,
         baseTotalPrice: total,
         currency: sanitizeCurrency(item.cheapest_rate_currency, currency),
@@ -560,8 +566,10 @@ export async function searchDuffelHotels({ city, checkin, checkout, adults = 2, 
       };
     });
 
+    const isLiveToken = process.env.DUFFEL_API_TOKEN?.trim().startsWith('duffel_live_');
     const payload = {
       source: 'duffel',
+      liveMode: Boolean(isLiveToken),
       cached: false,
       query: { city, checkin, checkout: effectiveCheckout, adults: cleanAdults, children: cleanChildren, rooms: cleanRooms, currency },
       hotels,

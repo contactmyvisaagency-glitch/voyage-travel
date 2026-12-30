@@ -42,10 +42,19 @@ app.use(express.static(path.join(__dirname, 'public'), {
 }));
 
 app.get('/api/health', (_req, res) => {
+  const token = process.env.DUFFEL_API_TOKEN?.trim() || '';
+  const duffelMode = !token
+    ? 'missing'
+    : token.startsWith('duffel_live_')
+    ? 'live'
+    : token.startsWith('duffel_test_')
+    ? 'test'
+    : 'unknown';
   res.json({
     ok: true,
     provider: 'duffel',
-    hasDuffelToken: Boolean(process.env.DUFFEL_API_TOKEN?.trim()),
+    hasDuffelToken: Boolean(token),
+    duffelMode,
     timestamp: new Date().toISOString(),
   });
 });

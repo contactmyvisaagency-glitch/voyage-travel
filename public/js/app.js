@@ -752,7 +752,7 @@ function renderResults() {
           `• Location: ${hotel.area}`,
           `• Dates: ${hotel.checkin} to ${hotel.checkout} (${nights} nights)`,
           `• Guests: ${travelersText}`,
-          `• Rating: ${hotel.rating}/10 (${hotel.reviews} reviews)`,
+          ...(hotel.rating != null ? [`• Rating: ${hotel.rating}/10${hotel.reviews != null ? ` (${hotel.reviews} reviews)` : ''}`] : []),
           `• Displayed Rate: ${perNightFormatted} / night (${totalFormatted} total)`,
         ].join('\n');
 
@@ -765,7 +765,7 @@ function renderResults() {
           <article class="result-card hotel-card">
             <div class="hotel-photo-wrap">
               <img src="${escapeHtml(hotel.image)}" alt="${escapeHtml(hotel.name)}" class="hotel-photo" loading="lazy" />
-              <span class="hotel-rating-badge">${escapeHtml(hotel.rating)} / 10</span>
+              ${hotel.rating != null ? `<span class="hotel-rating-badge">${escapeHtml(hotel.rating)} / 10</span>` : ''}
             </div>
             <div class="hotel-card-body">
               <div>
@@ -780,7 +780,7 @@ function renderResults() {
                     <span>Show on map</span>
                   </button>
                 </div>
-                <p class="hotel-reviews">${escapeHtml(hotel.reviews)} verified guest reviews</p>
+                ${hotel.reviews != null ? `<p class="hotel-reviews">${escapeHtml(hotel.reviews)} verified guest reviews</p>` : ''}
                 <div class="hotel-meta-badges">
                   <span class="detail-badge ok">Taxes &amp; fees incl.</span>
                   <span class="detail-badge">${nights} night${nights > 1 ? 's' : ''} · ${escapeHtml(travelersText)}</span>
@@ -1151,11 +1151,17 @@ async function executeSearch() {
       el.sortFastest?.classList.add('hidden');
     }
 
-    const providerName = data.source === 'duffel' ? 'Live Duffel' : 'Live Availability';
+    const isSandbox = data.source === 'duffel' && data.liveMode === false;
+    const providerName = isSandbox
+      ? 'Duffel Test Mode (Sandbox Data)'
+      : data.source === 'duffel'
+      ? 'Live Duffel'
+      : 'Live Availability';
     el.resultsSourceBadge.textContent = data.cached
       ? `${providerName} · Cached`
       : providerName;
-    el.resultsSourceBadge.classList.add('live');
+    el.resultsSourceBadge.classList.toggle('live', !isSandbox);
+    el.resultsSourceBadge.classList.toggle('demo', isSandbox);
 
     renderResults();
   } catch (err) {
