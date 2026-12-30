@@ -954,10 +954,17 @@ html[dir="rtl"] .hero-gradient-wash {
 }
 
 .hero-subtitle {
-  font-size: 1.0625rem;
+  font-size: 0.9375rem;
+  line-height: 1.55;
   color: var(--ink-secondary);
-  margin-bottom: 28px;
-  max-width: 400px;
+  margin-bottom: 22px;
+  max-width: 340px;
+}
+
+#hero-cta-btn {
+  padding: 11px 22px;
+  font-size: 0.875rem;
+  gap: 8px;
 }
 
 /* Search Dock */
@@ -2278,6 +2285,24 @@ html[dir="rtl"] .settings-drawer {
       rgba(250, 249, 247, 0.06) 76%,
       rgba(250, 249, 247, 0) 100%
     );
+  }
+
+  .hero-title {
+    font-size: clamp(2.15rem, 8.2vw, 2.75rem);
+    margin-bottom: 12px;
+  }
+
+  .hero-subtitle {
+    font-size: 0.8125rem;
+    line-height: 1.48;
+    max-width: 245px;
+    margin-bottom: 18px;
+  }
+
+  #hero-cta-btn {
+    padding: 9px 18px;
+    font-size: 0.8rem;
+    gap: 6px;
   }
 
   .search-dock {
