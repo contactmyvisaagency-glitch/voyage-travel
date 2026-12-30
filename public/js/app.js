@@ -1,4 +1,4 @@
-import { AIRPORTS, BLOG_ARTICLES, DESTINATIONS, I18N, LEGAL_DOCS } from './data.js';
+import { AIRPORTS, BLOG_ARTICLES, DESTINATIONS, EVISA_COUNTRIES, I18N, LEGAL_DOCS } from './data.js';
 
 const STORAGE_KEY = 'wijhati_agency_settings_v2';
 
@@ -1427,18 +1427,79 @@ function bindEvents() {
     window.open(url, '_blank', 'noopener,noreferrer');
   });
 
-  // Blog Cards
-  document.querySelectorAll('.blog-card').forEach((card) => {
-    const handler = () => openArticleModal(card.dataset.articleId);
-    card.addEventListener('click', handler);
-    card.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        handler();
-      }
+  // eVisa Services Grid & Region Filters
+  const evisaGrid = document.getElementById('evisa-grid');
+  const evisaCustomBtn = document.getElementById('evisa-custom-btn');
+
+  if (evisaCustomBtn) {
+    evisaCustomBtn.href = buildWhatsappUrl(
+      'Hello Wijhati! I would like to inquire about eVisa / visa assistance for a destination not listed on the website.'
+    );
+    evisaCustomBtn.target = '_blank';
+    evisaCustomBtn.rel = 'noopener noreferrer';
+  }
+
+  const renderEvisaGrid = (region = 'all') => {
+    if (!evisaGrid) return;
+    const items = region === 'all'
+      ? EVISA_COUNTRIES
+      : EVISA_COUNTRIES.filter((c) => c.region === region);
+
+    evisaGrid.innerHTML = items
+      .map((c) => {
+        const waMsg = [
+          `Hello Wijhati! I'd like to apply for an eVisa:`,
+          `• Service: Electronic Visa (eVisa) Assistance`,
+          `• Country: ${c.name}`,
+          `• Estimated Processing: ${c.processingTime}`,
+          `• Required Documents: ${c.docs}`,
+        ].join('\n');
+        return `
+          <article class="evisa-card" data-country="${escapeHtml(c.id)}">
+            <div class="evisa-photo-wrap">
+              <img
+                src="${escapeHtml(c.image)}"
+                alt="${escapeHtml(c.name)} eVisa destination"
+                class="evisa-img"
+                loading="lazy"
+                onerror="if(this.src!=='${escapeHtml(c.fallbackImage)}')this.src='${escapeHtml(c.fallbackImage)}'"
+              />
+              <span class="evisa-badge">eVisa</span>
+            </div>
+            <div class="evisa-card-body">
+              <div class="evisa-info">
+                <h3 class="evisa-country">${escapeHtml(c.name)}</h3>
+                <p class="evisa-time">Processing: ${escapeHtml(c.processingTime)}</p>
+              </div>
+              <a
+                href="${buildWhatsappUrl(waMsg)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-whatsapp evisa-apply-btn"
+                data-evisa="true"
+              >
+                Apply for eVisa →
+              </a>
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+  };
+
+  renderEvisaGrid('all');
+
+  document.querySelectorAll('.evisa-filter-row .filter-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.evisa-filter-row .filter-chip').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderEvisaGrid(btn.dataset.region || 'all');
     });
   });
-  el.viewAllArticlesBtn.addEventListener('click', openAllArticlesModal);
+
+  if (el.viewAllArticlesBtn) {
+    el.viewAllArticlesBtn.addEventListener('click', openAllArticlesModal);
+  }
 
   // Legal Footer Buttons
   document.querySelectorAll('[data-legal]').forEach((btn) => {
@@ -1480,7 +1541,7 @@ function bindEvents() {
   });
 
   // Intercept flight, hotel, and room booking buttons to collect customer details & payment method
-  const openBookingModal = (rawSummary, isHotel) => {
+  const openBookingModal = (rawSummary, isHotel, isEvisa = false) => {
     const cleanLines = rawSummary
       .split('\n')
       .map((l) => l.trim())
@@ -1490,9 +1551,35 @@ function bindEvents() {
       .map((line) => `<div class="booking-summary-line">${escapeHtml(line)}</div>`)
       .join('');
 
+    const sectionLabel = isEvisa
+      ? 'Selected eVisa Service Details'
+      : isHotel
+      ? 'Selected Hotel &amp; Stay Details'
+      : 'Selected Flight Details';
+    const modalHeading = isEvisa
+      ? 'Apply for eVisa'
+      : isHotel
+      ? 'Complete Your Hotel Booking'
+      : 'Complete Your Flight Booking';
+    const deliverableLabel = isEvisa
+      ? 'eVisa application'
+      : isHotel
+      ? 'hotel voucher'
+      : 'flight ticket';
+    const messageHeader = isEvisa
+      ? 'eVisa application'
+      : isHotel
+      ? 'hotel booking'
+      : 'flight booking';
+    const detailsHeading = isEvisa
+      ? 'EVISA DETAILS'
+      : isHotel
+      ? 'STAY DETAILS'
+      : 'FLIGHT DETAILS';
+
     const html = `
       <div class="booking-summary-box">
-        <div class="booking-summary-label">${isHotel ? 'Selected Hotel &amp; Stay Details' : 'Selected Flight Details'}</div>
+        <div class="booking-summary-label">${sectionLabel}</div>
         ${summaryHtml}
       </div>
 
@@ -1504,8 +1591,8 @@ function bindEvents() {
           </div>
 
           <div class="setting-group">
-            <label for="bk-passport" class="setting-label">Passport Number ${isHotel ? '(Optional)' : '*'}</label>
-            <input type="text" id="bk-passport" class="setting-input" placeholder="e.g. AB123456" ${isHotel ? '' : 'required'} autocomplete="off" />
+            <label for="bk-passport" class="setting-label">Passport Number ${isHotel && !isEvisa ? '(Optional)' : '*'}</label>
+            <input type="text" id="bk-passport" class="setting-input" placeholder="e.g. AB123456" ${isHotel && !isEvisa ? '' : 'required'} autocomplete="off" />
           </div>
 
           <div class="setting-group">
@@ -1540,24 +1627,24 @@ function bindEvents() {
         </div>
 
         <div class="setting-group" style="margin-top: 12px;">
-          <label for="bk-notes" class="setting-label">Special Requests / Notes (Optional)</label>
-          <input type="text" id="bk-notes" class="setting-input" placeholder="e.g. Window seat, early check-in, extra assistance" maxlength="200" />
+          <label for="bk-notes" class="setting-label">${isEvisa ? 'Preferred Travel Date / Notes (Optional)' : 'Special Requests / Notes (Optional)'}</label>
+          <input type="text" id="bk-notes" class="setting-input" placeholder="${isEvisa ? 'e.g. Travel date, accompanying family members' : 'e.g. Window seat, early check-in, extra assistance'}" maxlength="200" />
         </div>
 
         <p class="booking-note">
-          Your information and selected itinerary will open directly in WhatsApp so our Wijhati team can confirm and issue your ${isHotel ? 'hotel voucher' : 'flight ticket'}.
+          Your information and selected request will open directly in WhatsApp so our Wijhati team can review documents and assist with your ${deliverableLabel}.
         </p>
 
         <div class="booking-form-actions">
           <button type="button" class="btn-outline-sm" id="bk-cancel-btn">Cancel</button>
           <button type="submit" class="btn-whatsapp booking-submit-btn">
-            Send Booking to WhatsApp →
+            ${isEvisa ? 'Send Application to WhatsApp →' : 'Send Booking to WhatsApp →'}
           </button>
         </div>
       </form>
     `;
 
-    openModal(isHotel ? 'Complete Your Hotel Booking' : 'Complete Your Flight Booking', html);
+    openModal(modalHeading, html);
 
     const form = document.getElementById('booking-customer-form');
     const paymentCards = form?.querySelectorAll('.payment-option-card') || [];
@@ -1582,12 +1669,12 @@ function bindEvents() {
       const payment = form.querySelector('input[name="bk-payment"]:checked')?.value || 'Bank Transfer';
 
       const message = [
-        `Hello Wijhati! I would like to confirm this ${isHotel ? 'hotel booking' : 'flight booking'}:`,
+        `Hello Wijhati! I would like to submit this ${messageHeader}:`,
         ``,
-        `--- ${isHotel ? 'STAY DETAILS' : 'FLIGHT DETAILS'} ---`,
+        `--- ${detailsHeading} ---`,
         ...cleanLines,
         ``,
-        `--- CUSTOMER INFORMATION ---`,
+        `--- APPLICANT / CUSTOMER INFORMATION ---`,
         `• Full Name: ${fullName}`,
         `• Passport Number: ${passport || 'Not provided'}`,
         `• Phone Number: ${phone}`,
@@ -1595,7 +1682,7 @@ function bindEvents() {
         `• Payment Method: ${payment}`,
         ...(notes ? [`• Notes: ${notes}`] : []),
         ``,
-        `Please send me the payment instructions (${payment}) to issue my ${isHotel ? 'reservation' : 'ticket'}.`,
+        `Please share payment instructions (${payment}) and next steps for my ${deliverableLabel}.`,
       ].join('\n');
 
       const waUrl = buildWhatsappUrl(message);
@@ -1609,8 +1696,8 @@ function bindEvents() {
     if (!waBtn) return;
     // Skip general concierge links in error/empty states
     if (waBtn.closest('.state-box')) return;
-    // Intercept flight cards, hotel cards, flight fare modal, and hotel room modal
-    const inBookingSurface = waBtn.closest('.result-card, .detail-card, .detail-option-row');
+    // Intercept flight cards, hotel cards, flight fare modal, hotel room modal, and eVisa cards
+    const inBookingSurface = waBtn.closest('.result-card, .detail-card, .detail-option-row, .evisa-card');
     if (!inBookingSurface) return;
 
     e.preventDefault();
@@ -1622,7 +1709,8 @@ function bindEvents() {
       rawText = '';
     }
     const isHotel = Boolean(waBtn.closest('.hotel-card, .detail-option-row')) || /hotel|room|stay/i.test(rawText);
-    openBookingModal(rawText, isHotel);
+    const isEvisa = Boolean(waBtn.closest('.evisa-card'));
+    openBookingModal(rawText, isHotel, isEvisa);
   });
 
   // Modal close
@@ -1642,12 +1730,12 @@ function init3DEffects() {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
   const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-  const tiltSelector = '.dest-card, .result-card, .blog-card, .trust-item, .offer-banner, .detail-card';
+  const tiltSelector = '.dest-card, .result-card, .blog-card, .evisa-card, .trust-item, .offer-banner, .detail-card';
 
   const getMaxTilt = (card) => {
     if (card.classList.contains('offer-banner')) return 2.8;
     if (card.classList.contains('result-card') || card.classList.contains('detail-card')) return 3.6;
-    if (card.classList.contains('trust-item')) return 5.0;
+    if (card.classList.contains('trust-item') || card.classList.contains('evisa-card')) return 5.0;
     return 6.5; // dest-card & blog-card
   };
 
