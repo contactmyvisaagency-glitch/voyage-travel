@@ -1479,6 +1479,152 @@ function bindEvents() {
     }
   });
 
+  // Intercept flight, hotel, and room booking buttons to collect customer details & payment method
+  const openBookingModal = (rawSummary, isHotel) => {
+    const cleanLines = rawSummary
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l && !/^Hello\s+(Wijhati|Voyage)/i.test(l));
+
+    const summaryHtml = cleanLines
+      .map((line) => `<div class="booking-summary-line">${escapeHtml(line)}</div>`)
+      .join('');
+
+    const html = `
+      <div class="booking-summary-box">
+        <div class="booking-summary-label">${isHotel ? 'Selected Hotel &amp; Stay Details' : 'Selected Flight Details'}</div>
+        ${summaryHtml}
+      </div>
+
+      <form class="booking-form" id="booking-customer-form">
+        <div class="booking-form-grid">
+          <div class="setting-group">
+            <label for="bk-fullname" class="setting-label">Full Name (as on passport) *</label>
+            <input type="text" id="bk-fullname" class="setting-input" placeholder="e.g. Mohamed El Amrani" required autocomplete="name" />
+          </div>
+
+          <div class="setting-group">
+            <label for="bk-passport" class="setting-label">Passport Number ${isHotel ? '(Optional)' : '*'}</label>
+            <input type="text" id="bk-passport" class="setting-input" placeholder="e.g. AB123456" ${isHotel ? '' : 'required'} autocomplete="off" />
+          </div>
+
+          <div class="setting-group">
+            <label for="bk-phone" class="setting-label">Phone Number *</label>
+            <input type="tel" id="bk-phone" class="setting-input" placeholder="e.g. +212 600 000 000" required autocomplete="tel" />
+          </div>
+
+          <div class="setting-group">
+            <label for="bk-email" class="setting-label">Email Address *</label>
+            <input type="email" id="bk-email" class="setting-input" placeholder="e.g. name@example.com" required autocomplete="email" />
+          </div>
+        </div>
+
+        <div class="setting-group" style="margin-top: 14px;">
+          <span class="setting-label">Payment Method *</span>
+          <div class="payment-method-grid" role="radiogroup" aria-label="Payment Method">
+            <label class="payment-option-card active" data-payment="Bank Transfer">
+              <input type="radio" name="bk-payment" value="Bank Transfer" checked />
+              <div>
+                <div class="payment-option-title">Bank Transfer</div>
+                <div class="payment-option-sub">RIB / Virement bancaire</div>
+              </div>
+            </label>
+            <label class="payment-option-card" data-payment="QR Code Simple">
+              <input type="radio" name="bk-payment" value="QR Code Simple" />
+              <div>
+                <div class="payment-option-title">QR Code Simple</div>
+                <div class="payment-option-sub">Instant mobile QR payment</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="setting-group" style="margin-top: 12px;">
+          <label for="bk-notes" class="setting-label">Special Requests / Notes (Optional)</label>
+          <input type="text" id="bk-notes" class="setting-input" placeholder="e.g. Window seat, early check-in, extra assistance" maxlength="200" />
+        </div>
+
+        <p class="booking-note">
+          Your information and selected itinerary will open directly in WhatsApp so our Wijhati team can confirm and issue your ${isHotel ? 'hotel voucher' : 'flight ticket'}.
+        </p>
+
+        <div class="booking-form-actions">
+          <button type="button" class="btn-outline-sm" id="bk-cancel-btn">Cancel</button>
+          <button type="submit" class="btn-whatsapp booking-submit-btn">
+            Send Booking to WhatsApp →
+          </button>
+        </div>
+      </form>
+    `;
+
+    openModal(isHotel ? 'Complete Your Hotel Booking' : 'Complete Your Flight Booking', html);
+
+    const form = document.getElementById('booking-customer-form');
+    const paymentCards = form?.querySelectorAll('.payment-option-card') || [];
+    paymentCards.forEach((card) => {
+      card.addEventListener('click', () => {
+        paymentCards.forEach((c) => c.classList.remove('active'));
+        card.classList.add('active');
+        const radio = card.querySelector('input[type="radio"]');
+        if (radio) radio.checked = true;
+      });
+    });
+
+    document.getElementById('bk-cancel-btn')?.addEventListener('click', closeModal);
+
+    form?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const fullName = document.getElementById('bk-fullname')?.value.trim() || '';
+      const passport = document.getElementById('bk-passport')?.value.trim().toUpperCase() || '';
+      const phone = document.getElementById('bk-phone')?.value.trim() || '';
+      const email = document.getElementById('bk-email')?.value.trim() || '';
+      const notes = document.getElementById('bk-notes')?.value.trim() || '';
+      const payment = form.querySelector('input[name="bk-payment"]:checked')?.value || 'Bank Transfer';
+
+      const message = [
+        `Hello Wijhati! I would like to confirm this ${isHotel ? 'hotel booking' : 'flight booking'}:`,
+        ``,
+        `--- ${isHotel ? 'STAY DETAILS' : 'FLIGHT DETAILS'} ---`,
+        ...cleanLines,
+        ``,
+        `--- CUSTOMER INFORMATION ---`,
+        `• Full Name: ${fullName}`,
+        `• Passport Number: ${passport || 'Not provided'}`,
+        `• Phone Number: ${phone}`,
+        `• Email Address: ${email}`,
+        `• Payment Method: ${payment}`,
+        ...(notes ? [`• Notes: ${notes}`] : []),
+        ``,
+        `Please send me the payment instructions (${payment}) to issue my ${isHotel ? 'reservation' : 'ticket'}.`,
+      ].join('\n');
+
+      const waUrl = buildWhatsappUrl(message);
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+      closeModal();
+    });
+  };
+
+  document.addEventListener('click', (e) => {
+    const waBtn = e.target.closest('a.btn-whatsapp');
+    if (!waBtn) return;
+    // Skip general concierge links in error/empty states
+    if (waBtn.closest('.state-box')) return;
+    // Intercept flight cards, hotel cards, flight fare modal, and hotel room modal
+    const inBookingSurface = waBtn.closest('.result-card, .detail-card, .detail-option-row');
+    if (!inBookingSurface) return;
+
+    e.preventDefault();
+    let rawText = '';
+    try {
+      const parsed = new URL(waBtn.href);
+      rawText = parsed.searchParams.get('text') || '';
+    } catch {
+      rawText = '';
+    }
+    const isHotel = Boolean(waBtn.closest('.hotel-card, .detail-option-row')) || /hotel|room|stay/i.test(rawText);
+    openBookingModal(rawText, isHotel);
+  });
+
   // Modal close
   el.closeModalBtn.addEventListener('click', closeModal);
   el.modalBackdrop.addEventListener('click', (e) => {
